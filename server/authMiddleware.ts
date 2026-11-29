@@ -1,6 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { Db } from 'mongodb';
-import type { ZodType } from 'zod';
+import type { ZodType, ZodTypeDef } from 'zod';
 import { checkRateLimit } from '../api/store.js';
 import { DbConfigError, getMongoDb } from './db.js';
 import {
@@ -35,21 +35,34 @@ export function getQueryParam(req: VercelRequest, key: string): string | undefin
 }
 
 /**
+ * Validates any input value against a Zod schema and sends a 400 JSON error if invalid.
+ * Returns the parsed data on success, or `null` when an error response was sent.
+ */
+export function parseSchema<T>(
+  res: VercelResponse,
+  schema: ZodType<T, ZodTypeDef, unknown>,
+  input: unknown,
+  fallbackError = 'Invalid request payload.',
+): T | null {
+  const parsed = schema.safeParse(input);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? fallbackError });
+    return null;
+  }
+  return parsed.data;
+}
+
+/**
  * Validates `req.body` against a Zod schema and sends a 400 JSON error if invalid.
  * Returns the parsed data on success, or `null` when an error response was sent.
  */
 export function parseBody<T>(
   req: VercelRequest,
   res: VercelResponse,
-  schema: ZodType<T>,
+  schema: ZodType<T, ZodTypeDef, unknown>,
   fallbackError = 'Invalid request payload.',
 ): T | null {
-  const parsed = schema.safeParse(req.body);
-  if (!parsed.success) {
-    res.status(400).json({ error: parsed.error.issues[0]?.message ?? fallbackError });
-    return null;
-  }
-  return parsed.data;
+  return parseSchema(res, schema, req.body, fallbackError);
 }
 
 export function getClientIp(req: VercelRequest): string {

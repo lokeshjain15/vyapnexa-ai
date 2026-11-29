@@ -9,7 +9,7 @@ import {
 import { getTodayISO } from '../src/domain/dateUtils.js';
 import type { Product } from '../src/domain/types.js';
 import { isoDateSchema, productFormSchema, productSchema } from '../src/domain/validation.js';
-import { authenticateSaasRequest, getQueryParam, requireStoreOwnership } from '../server/authMiddleware.js';
+import { authenticateSaasRequest, getQueryParam, parseSchema, requireStoreOwnership } from '../server/authMiddleware.js';
 import { writeAuditLog } from '../server/db.js';
 import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
@@ -110,12 +110,8 @@ export async function handleInventoryRoute(
     const now = new Date().toISOString();
 
     if (action === 'create-product') {
-      const parsed = productFormSchema.safeParse(body.product);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid product.' });
-        return;
-      }
-      const v = parsed.data;
+      const v = parseSchema(res, productFormSchema, body.product, 'Invalid product.');
+      if (!v) return;
       const id = `prod-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
       const normalizedSku = v.sku.trim().toUpperCase();
 
@@ -294,12 +290,8 @@ export async function handleInventoryRoute(
     }
 
     if (action === 'stock-action') {
-      const parsed = stockActionSchema.safeParse(body);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid stock action.' });
-        return;
-      }
-      const p = parsed.data;
+      const p = parseSchema(res, stockActionSchema, body, 'Invalid stock action.');
+      if (!p) return;
       const target = (await productsCol.findOne({
         id: p.productId,
         storeId: rawStoreId,
@@ -408,13 +400,10 @@ export async function handleInventoryRoute(
     }
 
     if (action === 'save-campaign') {
-      const parsedCamp = campaignSchema.safeParse(body);
-      if (!parsedCamp.success) {
-        res.status(400).json({ error: 'Invalid campaign record.' });
-        return;
-      }
+      const parsedCamp = parseSchema(res, campaignSchema, body, 'Invalid campaign record.');
+      if (!parsedCamp) return;
       const doc = {
-        ...parsedCamp.data.campaign,
+        ...parsedCamp.campaign,
         storeId: rawStoreId,
         ownerUid: user.uid,
       };

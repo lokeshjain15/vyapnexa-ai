@@ -14,7 +14,7 @@ import {
   type SalesOrderItem,
 } from '../src/domain/saasTypes.js';
 import type { Product } from '../src/domain/types.js';
-import { authenticateSaasRequest, getQueryParam, requireStoreOwnership } from '../server/authMiddleware.js';
+import { authenticateSaasRequest, getQueryParam, parseSchema, requireStoreOwnership } from '../server/authMiddleware.js';
 import { writeAuditLog } from '../server/db.js';
 import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
@@ -106,16 +106,13 @@ export async function handleCommerceRoute(
 
     // ── Suppliers ────────────────────────────────────────────────
     if (action === 'upsert-supplier') {
-      const parsed = supplierInputSchema.safeParse(body.supplier);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid supplier.' });
-        return;
-      }
+      const supplierData = parseSchema(res, supplierInputSchema, body.supplier, 'Invalid supplier.');
+      if (!supplierData) return;
       const existingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
       if (existingId) {
         const upd = await suppliersCol.updateOne(
           { id: existingId, storeId: rawStoreId, ownerUid: user.uid },
-          { $set: { ...parsed.data, updatedAt: now } },
+          { $set: { ...supplierData, updatedAt: now } },
         );
         if (upd.matchedCount === 0) {
           res.status(404).json({ error: 'Supplier not found.' });
@@ -131,7 +128,7 @@ export async function handleCommerceRoute(
         id,
         storeId: rawStoreId,
         ownerUid: user.uid,
-        ...parsed.data,
+        ...supplierData,
         archived: false,
         createdAt: now,
         updatedAt: now,
@@ -157,16 +154,13 @@ export async function handleCommerceRoute(
 
     // ── Customers ────────────────────────────────────────────────
     if (action === 'upsert-customer') {
-      const parsed = customerInputSchema.safeParse(body.customer);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid customer.' });
-        return;
-      }
+      const customerData = parseSchema(res, customerInputSchema, body.customer, 'Invalid customer.');
+      if (!customerData) return;
       const existingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
       if (existingId) {
         const upd = await customersCol.updateOne(
           { id: existingId, storeId: rawStoreId, ownerUid: user.uid },
-          { $set: { ...parsed.data, updatedAt: now } },
+          { $set: { ...customerData, updatedAt: now } },
         );
         if (upd.matchedCount === 0) {
           res.status(404).json({ error: 'Customer not found.' });
@@ -182,7 +176,7 @@ export async function handleCommerceRoute(
         id,
         storeId: rawStoreId,
         ownerUid: user.uid,
-        ...parsed.data,
+        ...customerData,
         archived: false,
         createdAt: now,
         updatedAt: now,
@@ -204,12 +198,8 @@ export async function handleCommerceRoute(
 
     // ── Purchase Orders ──────────────────────────────────────────
     if (action === 'create-po') {
-      const parsed = purchaseOrderInputSchema.safeParse(body.po);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid purchase order.' });
-        return;
-      }
-      const v = parsed.data;
+      const v = parseSchema(res, purchaseOrderInputSchema, body.po, 'Invalid purchase order.');
+      if (!v) return;
       const supplier = (await suppliersCol.findOne({
         id: v.supplierId,
         storeId: rawStoreId,
@@ -290,12 +280,9 @@ export async function handleCommerceRoute(
     }
 
     if (action === 'receive-po') {
-      const parsed = receivePoSchema.safeParse(body);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid receipt payload.' });
-        return;
-      }
-      const { poId, idempotencyKey, receipts } = parsed.data;
+      const receiptPayload = parseSchema(res, receivePoSchema, body, 'Invalid receipt payload.');
+      if (!receiptPayload) return;
+      const { poId, idempotencyKey, receipts } = receiptPayload;
       const po = (await posCol.findOne({
         id: poId,
         storeId: rawStoreId,
@@ -425,12 +412,8 @@ export async function handleCommerceRoute(
 
     // ── Sales Orders ─────────────────────────────────────────────
     if (action === 'create-so') {
-      const parsed = salesOrderInputSchema.safeParse(body.so);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid sales order.' });
-        return;
-      }
-      const v = parsed.data;
+      const v = parseSchema(res, salesOrderInputSchema, body.so, 'Invalid sales order.');
+      if (!v) return;
       if (v.completeImmediately && v.idempotencyKey) {
         const dup = await sosCol.findOne({
           storeId: rawStoreId,
@@ -637,16 +620,13 @@ export async function handleCommerceRoute(
 
     // ── Expenses ─────────────────────────────────────────────────
     if (action === 'upsert-expense') {
-      const parsed = expenseInputSchema.safeParse(body.expense);
-      if (!parsed.success) {
-        res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid expense.' });
-        return;
-      }
+      const expenseData = parseSchema(res, expenseInputSchema, body.expense, 'Invalid expense.');
+      if (!expenseData) return;
       const existingId = typeof body.id === 'string' && body.id.trim() ? body.id.trim() : null;
       if (existingId) {
         const upd = await expensesCol.updateOne(
           { id: existingId, storeId: rawStoreId, ownerUid: user.uid },
-          { $set: { ...parsed.data, updatedAt: now } },
+          { $set: { ...expenseData, updatedAt: now } },
         );
         if (upd.matchedCount === 0) {
           res.status(404).json({ error: 'Expense not found.' });
@@ -662,7 +642,7 @@ export async function handleCommerceRoute(
         id,
         storeId: rawStoreId,
         ownerUid: user.uid,
-        ...parsed.data,
+        ...expenseData,
         archived: false,
         createdAt: now,
         updatedAt: now,

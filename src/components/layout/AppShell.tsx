@@ -162,15 +162,14 @@ export function AppShell({
           {/* Right actions */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span
-              className={`hidden items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium sm:inline-flex ${
-                syncStatus === 'synced'
+              className={`hidden items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium sm:inline-flex ${syncStatus === 'synced'
                   ? 'bg-emerald-700/60 text-emerald-100'
                   : syncStatus === 'syncing'
                     ? 'bg-sky-600/40 text-sky-100'
                     : syncStatus === 'error'
                       ? 'bg-rose-600/50 text-rose-100'
                       : 'bg-emerald-900/60 text-emerald-200/80'
-              }`}
+                }`}
               title={
                 syncStatus === 'synced'
                   ? 'Synced with MongoDB'

@@ -128,8 +128,18 @@ export function ClearanceView({
       )}
 
       {candidates.length === 0 ? (
-        <div className="rounded-2xl border border-slate-200 bg-white p-10 text-center text-sm text-slate-600">
-          No near-expiry, slow-moving, or excess stock items currently require clearance.
+        <div className="flex flex-col items-center justify-center rounded-2xl border border-dashed border-emerald-200 bg-white p-8 text-center sm:p-10">
+          <Tag className="h-8 w-8 text-emerald-700" aria-hidden="true" />
+          <p className="mt-2 text-sm font-semibold text-emerald-950">
+            {products.length === 0
+              ? 'Your store inventory is empty'
+              : 'No items currently require clearance'}
+          </p>
+          <p className="mt-1 max-w-md text-xs text-slate-600">
+            {products.length === 0
+              ? 'Add products in Inventory first to simulate near-expiry, slow-moving, or excess-stock markdowns.'
+              : 'None of your products are near expiry, slow-moving, or overstocked right now. To promote regular in-stock items, use Promo Assistant.'}
+          </p>
         </div>
       ) : (
         <div className="grid gap-4 md:grid-cols-2">

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { isValidISODate } from './dateUtils';
+import { isValidISODate } from './dateUtils.js';
 import {
   PRODUCT_CATEGORIES,
   PRODUCT_UNITS,
@@ -8,7 +8,7 @@ import {
   type ProductBatch,
   type StoreSettings,
   type TriageThresholds,
-} from './types';
+} from './types.js';
 
 export const isoDateSchema = z
   .string()

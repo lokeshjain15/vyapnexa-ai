@@ -2,10 +2,10 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import crypto from 'node:crypto';
 import { MongoClient, type Db } from 'mongodb';
 import { z } from 'zod';
-import { applyConfiguredMongoDns } from '../server/db';
-import { appStateV2Schema } from '../src/data/storage';
-import { createEmptyStoreState } from '../src/data/storage';
-import type { AppStateV2 } from '../src/domain/types';
+import { applyConfiguredMongoDns } from '../server/db.js';
+import { appStateV2Schema } from '../src/data/storage.js';
+import { createEmptyStoreState } from '../src/data/storage.js';
+import type { AppStateV2 } from '../src/domain/types.js';
 
 // ── Constants ──────────────────────────────────────────────────────
 const MAX_BODY_BYTES = 2 * 1024 * 1024;

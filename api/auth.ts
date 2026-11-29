@@ -7,11 +7,11 @@ import {
   updateProfileSchema,
   type BusinessStore,
   type UserProfile,
-} from '../src/domain/saasTypes';
-import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS } from '../src/domain/validation';
-import { authenticateSaasRequest } from '../server/authMiddleware';
-import { writeAuditLog } from '../server/db';
-import type { TokenVerifier } from '../server/firebaseAdmin';
+} from '../src/domain/saasTypes.js';
+import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS } from '../src/domain/validation.js';
+import { authenticateSaasRequest } from '../server/authMiddleware.js';
+import { writeAuditLog } from '../server/db.js';
+import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
 const deleteAccountSchema = z.object({
   action: z.literal('delete-account'),

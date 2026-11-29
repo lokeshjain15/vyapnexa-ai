@@ -1,11 +1,11 @@
-import { diffCalendarDays, getTodayISO } from './dateUtils';
-import { sanitizeCsvCell } from './csvUtils';
+import { diffCalendarDays, getTodayISO } from './dateUtils.js';
+import { sanitizeCsvCell } from './csvUtils.js';
 import type {
   InventoryMovement,
   MovementType,
   Product,
   ProductBatch,
-} from './types';
+} from './types.js';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;

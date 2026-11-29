@@ -1,6 +1,6 @@
-import { diffCalendarDays, getTodayISO } from './dateUtils';
-import { buildClearanceRecommendation } from './discountEngine';
-import type { Product, RiskFlag, StoreSettings, TriageResult } from './types';
+import { diffCalendarDays, getTodayISO } from './dateUtils.js';
+import { buildClearanceRecommendation } from './discountEngine.js';
+import type { Product, RiskFlag, StoreSettings, TriageResult } from './types.js';
 
 export interface DashboardMetrics {
   totalProducts: number;

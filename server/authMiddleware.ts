@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { Db } from 'mongodb';
-import { checkRateLimit } from '../api/store';
-import { DbConfigError, getMongoDb } from './db';
+import { checkRateLimit } from '../api/store.js';
+import { DbConfigError, getMongoDb } from './db.js';
 import {
   defaultVerifyFirebaseIdToken,
   extractIdToken,
   FirebaseAuthError,
   type TokenVerifier,
   type VerifiedFirebaseUser,
-} from './firebaseAdmin';
+} from './firebaseAdmin.js';
 
 export interface AuthContext {
   user: VerifiedFirebaseUser;

@@ -1,10 +1,10 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { Db } from 'mongodb';
 import { z } from 'zod';
-import { updateBusinessSchema } from '../src/domain/saasTypes';
-import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware';
-import { writeAuditLog } from '../server/db';
-import type { TokenVerifier } from '../server/firebaseAdmin';
+import { updateBusinessSchema } from '../src/domain/saasTypes.js';
+import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware.js';
+import { writeAuditLog } from '../server/db.js';
+import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
 const putBusinessPayloadSchema = updateBusinessSchema.extend({
   expectedRev: z.number().int().min(0),

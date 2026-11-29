@@ -1,5 +1,5 @@
-import { addCalendarDays, getTodayISO } from '../domain/dateUtils';
-import type { InventoryMovement, Product, ProductBatch, SaleRecord } from '../domain/types';
+import { addCalendarDays, getTodayISO } from '../domain/dateUtils.js';
+import type { InventoryMovement, Product, ProductBatch, SaleRecord } from '../domain/types.js';
 
 function makeSales(
   prefix: string,

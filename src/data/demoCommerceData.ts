@@ -4,7 +4,7 @@ import type {
   PurchaseOrder,
   SalesOrder,
   Supplier,
-} from '../domain/saasTypes';
+} from '../domain/saasTypes.js';
 
 export function createDemoCommerceData(referenceDate: string): {
   suppliers: Supplier[];

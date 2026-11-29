@@ -1,12 +1,12 @@
-import { getTodayISO } from './dateUtils';
+import { getTodayISO } from './dateUtils.js';
 import {
   PRODUCT_CATEGORIES,
   PRODUCT_UNITS,
   type Product,
   type ProductCategory,
   type ProductUnit,
-} from './types';
-import { hasDuplicateSku, productFormSchema } from './validation';
+} from './types.js';
+import { hasDuplicateSku, productFormSchema } from './validation.js';
 
 const CSV_HEADERS = [
   'name',

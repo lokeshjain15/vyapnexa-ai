@@ -1,7 +1,7 @@
 import { z } from 'zod';
-import { ensureProductBatches } from '../domain/batchEngine';
-import { getTodayISO } from '../domain/dateUtils';
-import type { AppStateV2 } from '../domain/types';
+import { ensureProductBatches } from '../domain/batchEngine.js';
+import { getTodayISO } from '../domain/dateUtils.js';
+import type { AppStateV2 } from '../domain/types.js';
 import {
   DEFAULT_SETTINGS,
   DEFAULT_THRESHOLDS,
@@ -9,8 +9,8 @@ import {
   productSchema,
   storeSettingsSchema,
   triageThresholdsSchema,
-} from '../domain/validation';
-import { createDemoProducts, createInitialDemoMovements } from './demoData';
+} from '../domain/validation.js';
+import { createDemoProducts, createInitialDemoMovements } from './demoData.js';
 
 export const STORAGE_KEY = 'shopsense_ai_state_v2';
 export const LEGACY_STORAGE_KEY_V1 = 'shopsense_ai_state_v1';

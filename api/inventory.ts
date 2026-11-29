@@ -5,13 +5,13 @@ import {
   addStockBatch,
   applyDamagedOrExpiredWriteOff,
   applyFefoSale,
-} from '../src/domain/batchEngine';
-import { getTodayISO } from '../src/domain/dateUtils';
-import type { Product } from '../src/domain/types';
-import { isoDateSchema, productFormSchema, productSchema } from '../src/domain/validation';
-import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware';
-import { writeAuditLog } from '../server/db';
-import type { TokenVerifier } from '../server/firebaseAdmin';
+} from '../src/domain/batchEngine.js';
+import { getTodayISO } from '../src/domain/dateUtils.js';
+import type { Product } from '../src/domain/types.js';
+import { isoDateSchema, productFormSchema, productSchema } from '../src/domain/validation.js';
+import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware.js';
+import { writeAuditLog } from '../server/db.js';
+import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
 const stockActionSchema = z.object({
   action: z.literal('stock-action'),

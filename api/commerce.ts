@@ -1,7 +1,7 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { Db } from 'mongodb';
-import { addStockBatch, applyFefoSale } from '../src/domain/batchEngine';
-import { getTodayISO } from '../src/domain/dateUtils';
+import { addStockBatch, applyFefoSale } from '../src/domain/batchEngine.js';
+import { getTodayISO } from '../src/domain/dateUtils.js';
 import {
   customerInputSchema,
   expenseInputSchema,
@@ -12,11 +12,11 @@ import {
   type PurchaseOrder,
   type SalesOrder,
   type SalesOrderItem,
-} from '../src/domain/saasTypes';
-import type { Product } from '../src/domain/types';
-import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware';
-import { writeAuditLog } from '../server/db';
-import type { TokenVerifier } from '../server/firebaseAdmin';
+} from '../src/domain/saasTypes.js';
+import type { Product } from '../src/domain/types.js';
+import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware.js';
+import { writeAuditLog } from '../server/db.js';
+import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
 export interface CommerceRouteDeps {
   verifyToken?: TokenVerifier;

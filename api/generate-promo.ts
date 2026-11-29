@@ -1,14 +1,14 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { MongoClient, type Db } from 'mongodb';
-import { applyConfiguredMongoDns } from '../server/db';
+import { applyConfiguredMongoDns } from '../server/db.js';
 import {
   generatedPromoContentSchema,
   generatePromoRequestSchema,
   type GeneratedPromoContent,
   type GeneratePromoRequest,
   type GeneratePromoResponse,
-} from '../src/shared/promoSchema';
-import { checkRateLimit, RATE_LIMITS } from './store';
+} from '../src/shared/promoSchema.js';
+import { checkRateLimit, RATE_LIMITS } from './store.js';
 
 const MAX_BODY_BYTES = 24 * 1024;
 const GEMINI_TIMEOUT_MS = 12_000;

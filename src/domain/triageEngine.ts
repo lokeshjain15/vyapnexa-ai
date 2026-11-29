@@ -1,7 +1,7 @@
-import { isRestrictedMedicineName } from '../shared/promoSchema';
-import { ensureProductBatches, isBatchExpired } from './batchEngine';
-import { diffCalendarDays, getTodayISO } from './dateUtils';
-import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS } from './validation';
+import { isRestrictedMedicineName } from '../shared/promoSchema.js';
+import { ensureProductBatches, isBatchExpired } from './batchEngine.js';
+import { diffCalendarDays, getTodayISO } from './dateUtils.js';
+import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS } from './validation.js';
 import type {
   HistoryStatus,
   PriorityLevel,
@@ -11,7 +11,7 @@ import type {
   StoreSettings,
   TriageResult,
   TriageThresholds,
-} from './types';
+} from './types.js';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
@@ -412,14 +412,14 @@ export function analyzeProduct(
   // Total unique at-risk value for this product without double-counting batches
   const atRiskTotal =
     flags.includes('EXPIRED') ||
-    flags.includes('NEAR_EXPIRY') ||
-    flags.includes('DEAD_STOCK') ||
-    flags.includes('EXCESS_STOCK')
+      flags.includes('NEAR_EXPIRY') ||
+      flags.includes('DEAD_STOCK') ||
+      flags.includes('EXCESS_STOCK')
       ? Math.min(
-          stockCostValue,
-          round2(expiredStockValue + nearExpiryStockValue + deadStockValue + excessStockValue) ||
-            stockCostValue,
-        )
+        stockCostValue,
+        round2(expiredStockValue + nearExpiryStockValue + deadStockValue + excessStockValue) ||
+        stockCostValue,
+      )
       : 0;
 
   const canPromote =

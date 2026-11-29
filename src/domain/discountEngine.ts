@@ -1,13 +1,13 @@
-import { isRestrictedMedicineName } from '../shared/promoSchema';
-import { ensureProductBatches, isBatchExpired } from './batchEngine';
-import { addCalendarDays, getTodayISO, minISODate } from './dateUtils';
-import { DEFAULT_SETTINGS } from './validation';
+import { isRestrictedMedicineName } from '../shared/promoSchema.js';
+import { ensureProductBatches, isBatchExpired } from './batchEngine.js';
+import { addCalendarDays, getTodayISO, minISODate } from './dateUtils.js';
+import { DEFAULT_SETTINGS } from './validation.js';
 import type {
   ClearanceRecommendation,
   Product,
   StoreSettings,
   TriageResult,
-} from './types';
+} from './types.js';
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;

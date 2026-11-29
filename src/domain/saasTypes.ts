@@ -1,6 +1,6 @@
 import { z } from 'zod';
-import { isoDateSchema, productSchema, storeSettingsSchema, triageThresholdsSchema } from './validation';
-import type { Product, StoreSettings, TriageThresholds } from './types';
+import { isoDateSchema, productSchema, storeSettingsSchema, triageThresholdsSchema } from './validation.js';
+import type { Product, StoreSettings, TriageThresholds } from './types.js';
 
 export const BUSINESS_CATEGORIES = [
   'Kirana & Grocery',

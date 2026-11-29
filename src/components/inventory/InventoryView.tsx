@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDownToLine,
@@ -72,6 +72,26 @@ function triggerDownload(content: string, filename: string, mimeType: string) {
   URL.revokeObjectURL(url);
 }
 
+function useIsLargeScreen(): boolean {
+  const [isLarge, setIsLarge] = useState(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return true;
+    }
+    return window.matchMedia('(min-width: 1024px)').matches;
+  });
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return;
+    const mql = window.matchMedia('(min-width: 1024px)');
+    setIsLarge(mql.matches);
+    const onChange = (e: MediaQueryListEvent) => setIsLarge(e.matches);
+    mql.addEventListener('change', onChange);
+    return () => mql.removeEventListener('change', onChange);
+  }, []);
+
+  return isLarge;
+}
+
 export function InventoryView({
   products,
   movements,
@@ -104,6 +124,7 @@ export function InventoryView({
     product: Product | null;
   }>({ open: false, mode: 'sale', product: null });
   const [csvOpen, setCsvOpen] = useState(false);
+  const isLargeScreen = useIsLargeScreen();
 
   const c = settings.currencySymbol;
 
@@ -172,49 +193,49 @@ export function InventoryView({
   };
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-emerald-950">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-emerald-950 sm:text-2xl">
             Inventory &amp; Batch Management
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            FEFO batch tracking, sales &amp; damage logging, validated CSV import/export, and JSON backup/restore (stored locally in your browser).
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+            FEFO batch tracking, sales &amp; damage logging, validated CSV import/export, and JSON backup/restore.
           </p>
         </div>
 
-        <div className="flex flex-wrap gap-2">
+        <div className="flex flex-wrap gap-1.5 sm:gap-2">
           <button
             type="button"
             onClick={() => setCsvOpen(true)}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
             <ArrowUpFromLine className="h-4 w-4" aria-hidden="true" />
-            Import CSV
+            <span className="hidden sm:inline">Import</span> CSV
           </button>
           <button
             type="button"
             onClick={handleExportCsv}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
             <ArrowDownToLine className="h-4 w-4" aria-hidden="true" />
-            Export CSV
+            <span className="hidden sm:inline">Export</span> CSV
           </button>
           <button
             type="button"
             onClick={onExportJsonBackup}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
             <DatabaseBackup className="h-4 w-4" aria-hidden="true" />
-            Backup JSON
+            <span className="hidden sm:inline">Backup</span> JSON
           </button>
           <button
             type="button"
             onClick={() => backupInputRef.current?.click()}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-300 bg-white px-2.5 py-2 text-xs font-semibold text-slate-800 hover:bg-slate-50"
           >
             <Upload className="h-4 w-4" aria-hidden="true" />
-            Restore JSON
+            <span className="hidden sm:inline">Restore</span> JSON
           </button>
           <input
             ref={backupInputRef}
@@ -230,7 +251,7 @@ export function InventoryView({
               setEditingProduct(null);
               setFormOpen(true);
             }}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-900"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900 sm:px-3.5 sm:text-sm"
           >
             <Plus className="h-4 w-4" aria-hidden="true" />
             Add Product
@@ -241,7 +262,7 @@ export function InventoryView({
       {/* Filters */}
       <section
         aria-label="Filter and sort inventory"
-        className="grid gap-3 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:grid-cols-2 lg:grid-cols-4"
+        className="grid gap-2 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs sm:gap-3 sm:p-4 sm:grid-cols-2 lg:grid-cols-4"
       >
         <div>
           <label htmlFor="inv-search" className="block text-xs font-medium text-slate-600">
@@ -321,184 +342,301 @@ export function InventoryView({
         </div>
       </section>
 
-      {/* Inventory Table */}
-      <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[820px] border-collapse text-left text-sm">
-            <thead>
-              <tr className="border-b border-slate-200 bg-[#f5f2eb] text-xs font-semibold uppercase tracking-wide text-slate-700">
-                <th scope="col" className="px-4 py-3">Product &amp; Batches</th>
-                <th scope="col" className="px-4 py-3">Stock</th>
-                <th scope="col" className="px-4 py-3">Price / Cost</th>
-                <th scope="col" className="px-4 py-3">Expiry &amp; Reorder</th>
-                <th scope="col" className="px-4 py-3">Triage Status</th>
-                <th scope="col" className="px-4 py-3 text-right">Actions</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-100">
-              {filtered.length === 0 ? (
-                <tr>
-                  <td colSpan={6} className="px-4 py-10 text-center text-sm text-slate-600">
-                    No matching products found. Adjust your filters or add a new product.
-                  </td>
-                </tr>
-              ) : (
-                filtered.map((product) => {
-                  const triage = triageMap.get(product.id)!;
-                  const activeBatchCount = (product.batches ?? []).filter(
-                    (b) => !b.quarantined && b.quantity > 0,
-                  ).length;
-                  return (
-                    <tr key={product.id} className="hover:bg-emerald-50/30">
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">{product.name}</div>
-                        <div className="text-xs text-slate-500">
-                          {product.sku} • {product.category}
-                          {activeBatchCount > 1 && (
-                            <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
-                              {activeBatchCount} batches (FEFO)
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">
-                          {triage.sellableQuantity} {product.unit}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          Min: {product.minStockThreshold} • ROP: {triage.reorder.reorderPoint}
-                          {triage.expiredQuantity > 0 && (
-                            <span className="ml-1 font-semibold text-rose-700">
-                              • {triage.expiredQuantity} exp
-                            </span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <div className="font-semibold text-slate-900">
-                          {c}{product.sellingPrice}
-                        </div>
-                        <div className="text-xs text-slate-500">
-                          Cost: {c}{product.costPrice}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 text-xs text-slate-700">
-                        <div>
-                          {product.isPerishable && product.expiryDate
-                            ? `Exp: ${product.expiryDate}`
-                            : 'Non-perishable'}
-                        </div>
-                        <div className="text-slate-500">
-                          {triage.averageDailySales !== null
-                            ? `${triage.averageDailySales} ${product.unit}/day${triage.reorder.estimatedDaysUntilStockout !== null
-                              ? ` (~${triage.reorder.estimatedDaysUntilStockout}d left)`
-                              : ''
-                            }`
-                            : 'Insufficient history'}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3">
-                        <div className="flex flex-wrap gap-1">
-                          {triage.flags.map((flag) => (
-                            <StatusBadge key={flag} flag={flag} />
-                          ))}
-                        </div>
-                      </td>
-
-                      <td className="px-4 py-3 text-right">
-                        <div className="inline-flex items-center gap-1">
-                          <button
-                            type="button"
-                            disabled={triage.sellableQuantity <= 0}
-                            onClick={() =>
-                              setStockModal({ open: true, mode: 'sale', product })
-                            }
-                            aria-label={`Record sale for ${product.name}`}
-                            title={
-                              triage.sellableQuantity <= 0
-                                ? 'No sellable unexpired stock'
-                                : 'Record FEFO Sale'
-                            }
-                            className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
-                          >
-                            <ShoppingBag className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setStockModal({ open: true, mode: 'restock', product })
-                            }
-                            aria-label={`Add stock for ${product.name}`}
-                            title="Receive Stock Batch"
-                            className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900"
-                          >
-                            <PlusCircle className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          {triage.expiredQuantity > 0 ? (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setStockModal({
-                                  open: true,
-                                  mode: 'expired_writeoff',
-                                  product,
-                                })
-                              }
-                              aria-label={`Quarantine expired stock for ${product.name}`}
-                              title="Quarantine & Write Off Expired"
-                              className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
-                            >
-                              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          ) : (
-                            <button
-                              type="button"
-                              disabled={product.quantity <= 0}
-                              onClick={() =>
-                                setStockModal({ open: true, mode: 'damaged', product })
-                              }
-                              aria-label={`Log damaged stock for ${product.name}`}
-                              title="Log Damaged Stock"
-                              className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-40"
-                            >
-                              <AlertTriangle className="h-4 w-4" aria-hidden="true" />
-                            </button>
-                          )}
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setEditingProduct(product);
-                              setFormOpen(true);
-                            }}
-                            aria-label={`Edit ${product.name}`}
-                            title="Edit Product"
-                            className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
-                          >
-                            <Edit3 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDeleteTarget(product)}
-                            aria-label={`Delete ${product.name}`}
-                            title="Delete Product"
-                            className="rounded-lg border border-slate-200 p-1.5 text-rose-700 hover:bg-rose-50"
-                          >
-                            <Trash2 className="h-4 w-4" aria-hidden="true" />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
+      {/* Mobile Cards (< lg) or Desktop Table (>= lg) */}
+      {filtered.length === 0 ? (
+        <div className="rounded-2xl border border-slate-200/90 bg-white px-4 py-10 text-center text-sm text-slate-600">
+          No matching products found. Adjust your filters or add a new product.
         </div>
-      </div>
+      ) : !isLargeScreen ? (
+        <ul className="space-y-3" aria-label="Product inventory cards">
+            {filtered.map((product) => {
+              const triage = triageMap.get(product.id)!;
+              const activeBatchCount = (product.batches ?? []).filter(
+                (b) => !b.quarantined && b.quantity > 0,
+              ).length;
+              return (
+                <li
+                  key={product.id}
+                  className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs"
+                >
+                  {/* Card header */}
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-sm font-semibold text-slate-900">{product.name}</span>
+                        {activeBatchCount > 1 && (
+                          <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
+                            {activeBatchCount} batches (FEFO)
+                          </span>
+                        )}
+                      </div>
+                      <p className="mt-0.5 text-xs text-slate-500">
+                        {product.sku} · {product.category}
+                      </p>
+                    </div>
+                    {/* Action buttons */}
+                    <div className="flex shrink-0 items-center gap-1">
+                      <button
+                        type="button"
+                        disabled={triage.sellableQuantity <= 0}
+                        onClick={() => setStockModal({ open: true, mode: 'sale', product })}
+                        aria-label={`Record sale for ${product.name}`}
+                        title={triage.sellableQuantity <= 0 ? 'No sellable stock' : 'Record FEFO Sale'}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+                      >
+                        <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setStockModal({ open: true, mode: 'restock', product })}
+                        aria-label={`Add stock for ${product.name}`}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900"
+                      >
+                        <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setEditingProduct(product); setFormOpen(true); }}
+                        aria-label={`Edit ${product.name}`}
+                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
+                      >
+                        <Edit3 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(product)}
+                        aria-label={`Delete ${product.name}`}
+                        className="rounded-lg border border-slate-200 p-1.5 text-rose-700 hover:bg-rose-50"
+                      >
+                        <Trash2 className="h-4 w-4" aria-hidden="true" />
+                      </button>
+                    </div>
+                  </div>
+
+                  {/* Card stats */}
+                  <div className="mt-3 grid grid-cols-2 gap-2 text-xs sm:grid-cols-4">
+                    <div>
+                      <p className="text-slate-500">Stock</p>
+                      <p className="font-semibold text-slate-900">
+                        {triage.sellableQuantity} {product.unit}
+                      </p>
+                      {triage.expiredQuantity > 0 && (
+                        <p className="text-rose-700">{triage.expiredQuantity} expired</p>
+                      )}
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Price / Cost</p>
+                      <p className="font-semibold text-slate-900">{c}{product.sellingPrice}</p>
+                      <p className="text-slate-500">Cost: {c}{product.costPrice}</p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Expiry</p>
+                      <p className="font-semibold text-slate-700">
+                        {product.isPerishable && product.expiryDate
+                          ? product.expiryDate
+                          : 'Non-perishable'}
+                      </p>
+                      <p className="text-slate-500">
+                        ROP: {triage.reorder.reorderPoint}
+                      </p>
+                    </div>
+                    <div>
+                      <p className="text-slate-500">Status</p>
+                      <div className="mt-0.5 flex flex-wrap gap-1">
+                        {triage.flags.map((flag) => (
+                          <StatusBadge key={flag} flag={flag} />
+                        ))}
+                      </div>
+                    </div>
+                  </div>
+
+                  {/* Quarantine / alert action */}
+                  {triage.expiredQuantity > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => setStockModal({ open: true, mode: 'expired_writeoff', product })}
+                      aria-label={`Quarantine expired stock for ${product.name}`}
+                      className="mt-3 inline-flex w-full items-center justify-center gap-1.5 rounded-lg border border-rose-300 bg-rose-50 px-3 py-2 text-xs font-semibold text-rose-900 hover:bg-rose-100"
+                    >
+                      <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+                      Quarantine {triage.expiredQuantity} Expired Units
+                    </button>
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+      ) : (
+        <div className="overflow-hidden rounded-2xl border border-slate-200/90 bg-white shadow-xs">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[820px] border-collapse text-left text-sm">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-[#f5f2eb] text-xs font-semibold uppercase tracking-wide text-slate-700">
+                    <th scope="col" className="px-4 py-3">Product &amp; Batches</th>
+                    <th scope="col" className="px-4 py-3">Stock</th>
+                    <th scope="col" className="px-4 py-3">Price / Cost</th>
+                    <th scope="col" className="px-4 py-3">Expiry &amp; Reorder</th>
+                    <th scope="col" className="px-4 py-3">Triage Status</th>
+                    <th scope="col" className="px-4 py-3 text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100">
+                  {filtered.map((product) => {
+                    const triage = triageMap.get(product.id)!;
+                    const activeBatchCount = (product.batches ?? []).filter(
+                      (b) => !b.quarantined && b.quantity > 0,
+                    ).length;
+                    return (
+                      <tr key={product.id} className="hover:bg-emerald-50/30">
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">{product.name}</div>
+                          <div className="text-xs text-slate-500">
+                            {product.sku} • {product.category}
+                            {activeBatchCount > 1 && (
+                              <span className="ml-1.5 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-900">
+                                {activeBatchCount} batches (FEFO)
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">
+                            {triage.sellableQuantity} {product.unit}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            Min: {product.minStockThreshold} • ROP: {triage.reorder.reorderPoint}
+                            {triage.expiredQuantity > 0 && (
+                              <span className="ml-1 font-semibold text-rose-700">
+                                • {triage.expiredQuantity} exp
+                              </span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <div className="font-semibold text-slate-900">
+                            {c}{product.sellingPrice}
+                          </div>
+                          <div className="text-xs text-slate-500">
+                            Cost: {c}{product.costPrice}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3 text-xs text-slate-700">
+                          <div>
+                            {product.isPerishable && product.expiryDate
+                              ? `Exp: ${product.expiryDate}`
+                              : 'Non-perishable'}
+                          </div>
+                          <div className="text-slate-500">
+                            {triage.averageDailySales !== null
+                              ? `${triage.averageDailySales} ${product.unit}/day${triage.reorder.estimatedDaysUntilStockout !== null
+                                ? ` (~${triage.reorder.estimatedDaysUntilStockout}d left)`
+                                : ''
+                              }`
+                              : 'Insufficient history'}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3">
+                          <div className="flex flex-wrap gap-1">
+                            {triage.flags.map((flag) => (
+                              <StatusBadge key={flag} flag={flag} />
+                            ))}
+                          </div>
+                        </td>
+
+                        <td className="px-4 py-3 text-right">
+                          <div className="inline-flex items-center gap-1">
+                            <button
+                              type="button"
+                              disabled={triage.sellableQuantity <= 0}
+                              onClick={() =>
+                                setStockModal({ open: true, mode: 'sale', product })
+                              }
+                              aria-label={`Record sale for ${product.name}`}
+                              title={
+                                triage.sellableQuantity <= 0
+                                  ? 'No sellable unexpired stock'
+                                  : 'Record FEFO Sale'
+                              }
+                              className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+                            >
+                              <ShoppingBag className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() =>
+                                setStockModal({ open: true, mode: 'restock', product })
+                              }
+                              aria-label={`Add stock for ${product.name}`}
+                              title="Receive Stock Batch"
+                              className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900"
+                            >
+                              <PlusCircle className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            {triage.expiredQuantity > 0 ? (
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setStockModal({
+                                    open: true,
+                                    mode: 'expired_writeoff',
+                                    product,
+                                  })
+                                }
+                                aria-label={`Quarantine expired stock for ${product.name}`}
+                                title="Quarantine & Write Off Expired"
+                                className="rounded-lg border border-rose-200 bg-rose-50 p-1.5 text-rose-700 hover:bg-rose-100"
+                              >
+                                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            ) : (
+                              <button
+                                type="button"
+                                disabled={product.quantity <= 0}
+                                onClick={() =>
+                                  setStockModal({ open: true, mode: 'damaged', product })
+                                }
+                                aria-label={`Log damaged stock for ${product.name}`}
+                                title="Log Damaged Stock"
+                                className="rounded-lg border border-slate-200 p-1.5 text-slate-600 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-40"
+                              >
+                                <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setEditingProduct(product);
+                                setFormOpen(true);
+                              }}
+                              aria-label={`Edit ${product.name}`}
+                              title="Edit Product"
+                              className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
+                            >
+                              <Edit3 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => setDeleteTarget(product)}
+                              aria-label={`Delete ${product.name}`}
+                              title="Delete Product"
+                              className="rounded-lg border border-slate-200 p-1.5 text-rose-700 hover:bg-rose-50"
+                            >
+                              <Trash2 className="h-4 w-4" aria-hidden="true" />
+                            </button>
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </div>
+      )}
 
       {/* Inventory Movement History */}
       <section

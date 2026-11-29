@@ -226,21 +226,21 @@ export function PromoAssistantView({
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="no-print">
-        <h1 className="text-2xl font-bold tracking-tight text-emerald-950">
+        <h1 className="text-xl font-bold tracking-tight text-emerald-950 sm:text-2xl">
           Hyperlocal AI Promo Assistant
         </h1>
-        <p className="mt-1 text-sm text-slate-600">
+        <p className="mt-1 text-xs text-slate-600 sm:text-sm">
           Verified prices, discounts, and expiry limits come strictly from the deterministic inventory engine. Review and approve copy before sharing via WhatsApp or printing posters.
         </p>
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
         {/* Left Config Form */}
         <form
           onSubmit={handleGenerate}
-          className="no-print space-y-4 rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-5"
+          className="no-print min-w-0 space-y-4 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 lg:col-span-5"
         >
           <h2 className="text-base font-semibold text-emerald-950">1. Campaign Details</h2>
 
@@ -404,6 +404,7 @@ export function PromoAssistantView({
           <button
             type="submit"
             disabled={loading || selectedRecommendations.length === 0}
+            aria-busy={loading}
             className="flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Sparkles className="h-4 w-4" aria-hidden="true" />
@@ -412,9 +413,9 @@ export function PromoAssistantView({
         </form>
 
         {/* Right Preview & Poster */}
-        <div className="space-y-6 lg:col-span-7">
+        <div className="min-w-0 space-y-6 lg:col-span-7">
           {!draft ? (
-            <div className="no-print flex min-h-[320px] flex-col items-center justify-center rounded-2xl border border-dashed border-emerald-900/20 bg-white p-8 text-center">
+            <div className="no-print flex min-h-[260px] flex-col items-center justify-center rounded-2xl border border-dashed border-emerald-900/20 bg-white p-6 text-center sm:min-h-[320px] sm:p-8">
               <Sparkles className="h-8 w-8 text-emerald-700" aria-hidden="true" />
               <h2 className="mt-3 text-base font-semibold text-emerald-950">
                 Ready to draft your neighborhood offer
@@ -466,13 +467,13 @@ export function PromoAssistantView({
                     <label htmlFor="edit-status" className="block text-xs font-medium text-slate-700">
                       Short WhatsApp Status Copy
                     </label>
-                    <div className="mt-1 flex gap-2">
+                    <div className="mt-1 flex flex-col gap-2 sm:flex-row">
                       <input
                         id="edit-status"
                         type="text"
                         value={draft.whatsappStatus}
                         onChange={(e) => updateDraftField('whatsappStatus', e.target.value)}
-                        className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+                        className="min-w-0 flex-1 rounded-lg border border-slate-300 px-3 py-2 text-sm"
                       />
                       <button
                         type="button"
@@ -617,10 +618,10 @@ export function PromoAssistantView({
                   Saved Campaign History ({campaigns.length})
                 </h3>
               </div>
-              <ul className="mt-3 divide-y divide-slate-100">
+                <ul className="mt-3 divide-y divide-slate-100">
                 {campaigns.slice(0, 5).map((cmp) => (
-                  <li key={cmp.id} className="flex items-center justify-between gap-3 py-2.5 text-xs">
-                    <div>
+                  <li key={cmp.id} className="flex flex-wrap items-center justify-between gap-3 py-2.5 text-xs">
+                    <div className="min-w-0 flex-1">
                       <p className="font-semibold text-slate-900">{cmp.headline}</p>
                       <p className="text-slate-500">
                         {cmp.language} • Valid until {cmp.offerValidUntil} • {cmp.productNames.join(', ')}

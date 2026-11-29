@@ -304,7 +304,11 @@ export function App() {
       </div>
 
       {toast && (
-        <div className="no-print fixed bottom-4 right-4 z-40 max-w-sm rounded-xl border border-emerald-800/20 bg-emerald-950 px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+        <div
+          className="no-print fixed bottom-20 right-3 z-40 max-w-[calc(100vw-1.5rem)] rounded-xl border border-emerald-800/20 bg-emerald-950 px-4 py-2.5 text-xs font-medium text-white shadow-lg sm:bottom-4 sm:right-4 sm:max-w-sm md:bottom-4"
+          role="alert"
+          aria-live="assertive"
+        >
           {toast}
         </div>
       )}

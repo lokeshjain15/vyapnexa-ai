@@ -64,13 +64,13 @@ export function ClearanceView({
   );
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-4 sm:space-y-6">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-emerald-950">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-emerald-950 sm:text-2xl">
             Smart Clearance &amp; Profit Simulator
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
             Simulate markdowns for eligible near-expiry, slow-moving, and excess stock. Zero-stock, expired, and restricted pharmacy items are automatically blocked.
           </p>
         </div>
@@ -79,7 +79,7 @@ export function ClearanceView({
           type="button"
           disabled={eligibleSelected.length === 0}
           onClick={() => onSendToPromo(eligibleSelected)}
-          className="inline-flex items-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
+          className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-emerald-800 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50 sm:w-auto"
         >
           <Megaphone className="h-4 w-4" aria-hidden="true" />
           Promote {eligibleSelected.length > 0 ? `${eligibleSelected.length} Selected` : 'Selected'}
@@ -138,7 +138,7 @@ export function ClearanceView({
             return (
               <article
                 key={rec.product.id}
-                className={`rounded-2xl border bg-white p-5 shadow-xs ${
+                className={`min-w-0 rounded-2xl border bg-white p-4 shadow-xs sm:p-5 ${
                   rec.promoEligible
                     ? isSelected
                       ? 'border-emerald-700 ring-2 ring-emerald-700/20'
@@ -147,7 +147,7 @@ export function ClearanceView({
                 }`}
               >
                 <div className="flex items-start justify-between gap-3">
-                  <div>
+                  <div className="min-w-0">
                     <div className="flex flex-wrap items-center gap-1.5">
                       <h2 className="text-base font-semibold text-slate-900">
                         {rec.product.name}
@@ -203,7 +203,7 @@ export function ClearanceView({
                         </span>
                       </div>
 
-                      <div className="flex flex-wrap items-center gap-3">
+                      <div className="flex flex-wrap items-center gap-2.5 sm:gap-3">
                         <input
                           type="range"
                           min={0}
@@ -213,7 +213,7 @@ export function ClearanceView({
                           onChange={(e) =>
                             onChangeDiscount(rec.product.id, Number(e.target.value))
                           }
-                          className="h-2 flex-1 accent-emerald-800"
+                          className="h-2 min-w-[120px] flex-1 accent-emerald-800"
                         />
                         <input
                           id={`disc-${rec.product.id}`}

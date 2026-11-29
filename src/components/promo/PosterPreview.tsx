@@ -73,14 +73,14 @@ export function PosterPreview({
         </div>
       </div>
 
-      <article className="print-only-poster overflow-hidden rounded-2xl border-4 border-[#064e3b] bg-[#faf8f4] shadow-sm">
-        <div className="bg-[#064e3b] px-6 py-5 text-white">
+      <article className="print-only-poster max-w-full overflow-hidden rounded-2xl border-4 border-[#064e3b] bg-[#faf8f4] shadow-sm">
+        <div className="bg-[#064e3b] px-4 py-4 text-white sm:px-6 sm:py-5">
           <p className="text-xs font-semibold uppercase tracking-widest text-emerald-200">
             {locality}
           </p>
-          <h4 className="mt-1 text-2xl font-bold tracking-tight">{storeName}</h4>
+          <h4 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{storeName}</h4>
         </div>
-        <div className="space-y-4 p-6">
+        <div className="space-y-4 p-4 sm:p-6">
           <h5 className="text-xl font-bold text-emerald-950">{posterTitle}</h5>
           <div className="whitespace-pre-line border-t border-emerald-900/15 pt-4 text-sm font-medium leading-relaxed text-slate-800">
             {posterBody}

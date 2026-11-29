@@ -79,21 +79,21 @@ export function DashboardView({
   let offsetAccumulator = 0;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold tracking-tight text-emerald-950">
+    <div className="space-y-4 sm:space-y-6">
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0">
+          <h1 className="text-xl font-bold tracking-tight text-emerald-950 sm:text-2xl">
             Smart Inventory Dashboard
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
-            {metrics.uniqueAtRiskCount} unique at-risk SKU(s) out of {metrics.totalProducts} products • Derived deterministically from active batch stock.
+          <p className="mt-1 text-xs text-slate-600 sm:text-sm">
+            {metrics.uniqueAtRiskCount} at-risk SKU(s) of {metrics.totalProducts} products · Deterministic batch analysis.
           </p>
         </div>
         <div className="flex flex-wrap gap-2">
           <button
             type="button"
             onClick={() => onNavigate('inventory')}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-900/20 bg-white px-3.5 py-2 text-sm font-semibold text-emerald-950 hover:bg-emerald-50"
+            className="inline-flex items-center gap-1.5 rounded-xl border border-emerald-900/20 bg-white px-3 py-2 text-xs font-semibold text-emerald-950 hover:bg-emerald-50 sm:text-sm"
           >
             Manage Inventory
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
@@ -101,79 +101,91 @@ export function DashboardView({
           <button
             type="button"
             onClick={() => onNavigate('promo')}
-            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3.5 py-2 text-sm font-semibold text-white hover:bg-emerald-900"
+            className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-900 sm:text-sm"
           >
             <Megaphone className="h-4 w-4" aria-hidden="true" />
-            Launch Local Promo
+            Launch Promo
           </button>
         </div>
       </div>
 
       {/* KPI Grid */}
-      <section aria-label="Key inventory metrics" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <article className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+      <section aria-label="Key inventory metrics" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+        <article className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-slate-500">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
               Total Stock Value
             </span>
             <Boxes className="h-4 w-4 text-emerald-700" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-slate-900">
+          <p className="mt-2 text-lg font-bold text-slate-900 sm:text-2xl">
             {c}{metrics.totalCostValue.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
-            {metrics.totalProducts} SKUs • {metrics.totalUnits} units • Retail {c}{metrics.totalRetailValue.toLocaleString('en-IN')}
+          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+            {metrics.totalProducts} SKUs · {metrics.totalUnits} units
+          </p>
+          <p className="text-[10px] text-slate-500 sm:text-xs">
+            Retail {c}{metrics.totalRetailValue.toLocaleString('en-IN')}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-amber-200 bg-white p-4 shadow-xs">
+        <article className="rounded-2xl border border-amber-200 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-amber-800">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 sm:text-xs">
               Capital at Risk
             </span>
             <IndianRupee className="h-4 w-4 text-amber-700" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-amber-950">
+          <p className="mt-2 text-lg font-bold text-amber-950 sm:text-2xl">
             {c}{metrics.valueAtRisk.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
-            Near-exp {c}{metrics.nearExpiryStockValue.toLocaleString('en-IN')} • Dead {c}{metrics.deadStockValue.toLocaleString('en-IN')}
+          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+            Near-exp {c}{metrics.nearExpiryStockValue.toLocaleString('en-IN')}
+          </p>
+          <p className="text-[10px] text-slate-500 sm:text-xs">
+            Dead {c}{metrics.deadStockValue.toLocaleString('en-IN')}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-rose-200 bg-white p-4 shadow-xs">
+        <article className="rounded-2xl border border-rose-200 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-rose-800">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-rose-800 sm:text-xs">
               Expiry &amp; Stockouts
             </span>
             <Clock className="h-4 w-4 text-rose-700" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-rose-950">
-            {metrics.nearExpiryCount} Near • {metrics.expiredCount} Exp
+          <p className="mt-2 text-lg font-bold text-rose-950 sm:text-2xl">
+            {metrics.nearExpiryCount} Near · {metrics.expiredCount} Exp
           </p>
-          <p className="mt-1 text-xs text-slate-600">
-            {metrics.outOfStockCount} out-of-stock • {metrics.lowStockCount} low-stock (overlapping)
+          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+            {metrics.outOfStockCount} out-of-stock
+          </p>
+          <p className="text-[10px] text-slate-500 sm:text-xs">
+            {metrics.lowStockCount} low-stock
           </p>
         </article>
 
-        <article className="rounded-2xl border border-emerald-200 bg-white p-4 shadow-xs">
+        <article className="rounded-2xl border border-emerald-200 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex items-center justify-between">
-            <span className="text-xs font-semibold uppercase tracking-wide text-emerald-800">
+            <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800 sm:text-xs">
               Recovery vs Realized
             </span>
             <TrendingDown className="h-4 w-4 text-emerald-700" aria-hidden="true" />
           </div>
-          <p className="mt-2 text-2xl font-bold text-emerald-950">
+          <p className="mt-2 text-lg font-bold text-emerald-950 sm:text-2xl">
             {c}{metrics.potentialClearanceRecovery.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 text-xs text-slate-600">
-            Est. clearance recovery • Recorded sales: {c}{metrics.actualRecordedSalesRevenue.toLocaleString('en-IN')}
+          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+            Est. clearance recovery
+          </p>
+          <p className="text-[10px] text-slate-500 sm:text-xs">
+            Recorded sales {c}{metrics.actualRecordedSalesRevenue.toLocaleString('en-IN')}
           </p>
         </article>
       </section>
 
       {/* Health Visualization + Today's Action Plan */}
-      <div className="grid gap-6 lg:grid-cols-12">
+      <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
         <section
           aria-labelledby="health-heading"
           className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-5"

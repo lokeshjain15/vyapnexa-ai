@@ -10,14 +10,14 @@ export function OnboardingTour({ onDismiss, onNavigate }: OnboardingTourProps) {
   return (
     <section
       aria-label="Quick start guide"
-      className="no-print mb-6 rounded-2xl border border-emerald-800/20 bg-emerald-50/80 p-4 sm:p-5"
+      className="no-print mb-4 rounded-2xl border border-emerald-800/20 bg-emerald-50/80 p-4 sm:mb-6 sm:p-5"
     >
-      <div className="flex items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="mt-0.5 rounded-lg bg-emerald-800 p-2 text-white">
+      <div className="flex items-start justify-between gap-3">
+        <div className="flex min-w-0 items-start gap-3">
+          <div className="mt-0.5 shrink-0 rounded-lg bg-emerald-800 p-2 text-white">
             <Info className="h-4 w-4" aria-hidden="true" />
           </div>
-          <div>
+          <div className="min-w-0">
             <h2 className="text-base font-semibold text-emerald-950">
               Welcome to VyapNexa AI — Intelligence for Every Local Store.
             </h2>

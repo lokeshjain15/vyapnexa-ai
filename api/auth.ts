@@ -9,7 +9,7 @@ import {
   type UserProfile,
 } from '../src/domain/saasTypes.js';
 import { DEFAULT_SETTINGS, DEFAULT_THRESHOLDS } from '../src/domain/validation.js';
-import { authenticateSaasRequest } from '../server/authMiddleware.js';
+import { authenticateSaasRequest, parseBody, parseSchema } from '../server/authMiddleware.js';
 import { writeAuditLog } from '../server/db.js';
 import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
@@ -113,20 +113,17 @@ export async function handleAuthRoute(
   }
 
   if (req.method === 'PUT') {
-    const parsed = updateProfileSchema.safeParse(req.body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid profile data.' });
-      return;
-    }
+    const parsed = parseBody(req, res, updateProfileSchema);
+    if (!parsed) return;
 
     const now = new Date().toISOString();
     await usersCol.updateOne(
       { _id: user.uid as never },
       {
         $set: {
-          displayName: parsed.data.displayName,
-          phoneNumber: parsed.data.phoneNumber,
-          preferredLanguage: parsed.data.preferredLanguage,
+          displayName: parsed.displayName,
+          phoneNumber: parsed.phoneNumber,
+          preferredLanguage: parsed.preferredLanguage,
           updatedAt: now,
         },
       },
@@ -178,11 +175,8 @@ export async function handleAuthRoute(
     }
 
     if (body.action === 'delete-account') {
-      const parsedDel = deleteAccountSchema.safeParse(body);
-      if (!parsedDel.success) {
-        res.status(400).json({ error: 'Explicit confirmation text "DELETE MY ACCOUNT" is required.' });
-        return;
-      }
+      const parsedDel = parseSchema(res, deleteAccountSchema, body);
+      if (!parsedDel) return;
 
       await Promise.all([
         db.collection('products').deleteMany({ ownerUid: user.uid }),
@@ -211,13 +205,10 @@ export async function handleAuthRoute(
       return;
     }
 
-    const parsed = onboardingSchema.safeParse(body);
-    if (!parsed.success) {
-      res.status(400).json({ error: parsed.error.issues[0]?.message ?? 'Invalid onboarding details.' });
-      return;
-    }
+    const parsed = parseSchema(res, onboardingSchema, body);
+    if (!parsed) return;
 
-    const d = parsed.data;
+    const d = parsed;
     const now = new Date().toISOString();
 
     // Prevent duplicate store creation if this merchant already has a store

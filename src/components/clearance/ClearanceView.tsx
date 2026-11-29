@@ -279,6 +279,7 @@ export function ClearanceView({
                         <button
                           type="button"
                           onClick={() => onSendToPromo([rec.product.id])}
+                          aria-label={`Create promotion for ${rec.product.name}`}
                           className="w-full rounded-lg border border-emerald-800/30 bg-emerald-50 px-2.5 py-2 text-xs font-semibold text-emerald-900 hover:bg-emerald-100"
                         >
                           Create Promo

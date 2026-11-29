@@ -21,8 +21,9 @@
     <img src="https://img.shields.io/badge/MongoDB-7.9-47A248?logo=mongodb&logoColor=white" alt="MongoDB" />
     <img src="https://img.shields.io/badge/Firebase-13.4-FFCA28?logo=firebase&logoColor=black" alt="Firebase" />
     <img src="https://img.shields.io/badge/Gemini_API-3.1_Flash_Lite-4285F4?logo=google&logoColor=white" alt="Gemini API" />
-    <img src="https://img.shields.io/badge/Tests-47%2F47_Passing-10B981" alt="47/47 Tests Passing" />
+    <img src="https://img.shields.io/badge/Tests-71%2F71_Passing-10B981" alt="71/71 Tests Passing" />
     <img src="https://img.shields.io/badge/TypeScript_%26_ESLint-0_Errors-10B981" alt="0 TypeScript and ESLint Errors" />
+    <a href="https://github.com/lokeshjain15/vyapnexa-ai/actions/workflows/ci.yml"><img src="https://github.com/lokeshjain15/vyapnexa-ai/actions/workflows/ci.yml/badge.svg" alt="CI Quality Gate" /></a>
   </p>
 </div>
 

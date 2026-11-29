@@ -1,33 +1,15 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { User } from 'firebase/auth';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   computeCategoryDistribution,
   computeDashboardMetrics,
   computeHealthBreakdown,
   computeRecordedSalesTrend,
 } from './domain/analyticsEngine';
-import {
-  addStockBatch,
-  applyDamagedOrExpiredWriteOff,
-  applyFefoSale,
-} from './domain/batchEngine';
 import { getTodayISO } from './domain/dateUtils';
 import { deriveNotifications } from './domain/notifications';
 import { analyzeInventory } from './domain/triageEngine';
-import type { AppStateV2, CampaignRecord, Product } from './domain/types';
-import type {
-  AppNotification,
-  AuditLogRecord,
-  BusinessStore,
-  Customer,
-  ExpenseCategory,
-  ExpenseRecord,
-  PaymentMethod,
-  PurchaseOrder,
-  SalesOrder,
-  Supplier,
-  UserProfile,
-} from './domain/saasTypes';
+import type { AppStateV2, Product } from './domain/types';
+import type { AppNotification, UserProfile } from './domain/saasTypes';
 import {
   createEmptyStoreState,
   createInitialDemoState,
@@ -37,30 +19,25 @@ import {
   saveAppState,
 } from './data/storage';
 import { createDemoCommerceData } from './data/demoCommerceData';
-import {
-  checkGoogleRedirectResult,
-  logoutFirebaseAuth,
-  subscribeToAuthState,
-} from './services/firebaseClient';
-import { saasApi } from './services/saasApi';
-import type { SyncStatus } from './services/storeApi';
+import { useCloudMutation } from './hooks/useCloudMutation';
+import { useMerchantSession } from './hooks/useMerchantSession';
+import { useInventoryActions } from './hooks/useInventoryActions';
+import { useCommerceActions } from './hooks/useCommerceActions';
 import { AppShell, type ActiveTab } from './components/layout/AppShell';
 import { OnboardingTour } from './components/layout/OnboardingTour';
 import { SettingsModal } from './components/layout/SettingsModal';
 import { DashboardView } from './components/dashboard/DashboardView';
 import { InventoryView } from './components/inventory/InventoryView';
-import type { ProductFormValues } from './components/inventory/ProductFormModal';
 import {
   StockActionModal,
   type StockActionMode,
-  type StockActionPayload,
 } from './components/inventory/StockActionModal';
 import { ClearanceView } from './components/clearance/ClearanceView';
 import { PromoAssistantView } from './components/promo/PromoAssistantView';
 import { AnalyticsView } from './components/analytics/AnalyticsView';
 import { ConfirmDialog } from './components/ui/ConfirmDialog';
 import { LandingPage } from './components/public/LandingPage';
-import { AuthView, type AuthMode } from './components/auth/AuthView';
+import { AuthView } from './components/auth/AuthView';
 import { OnboardingWizard } from './components/auth/OnboardingWizard';
 import { ProfileView } from './components/account/ProfileView';
 import { BusinessView } from './components/account/BusinessView';
@@ -70,39 +47,59 @@ import { PurchaseOrdersView } from './components/commerce/PurchaseOrdersView';
 import { SalesOrdersView } from './components/commerce/SalesOrdersView';
 import { ExpensesView } from './components/commerce/ExpensesView';
 
-type AppViewMode = 'landing' | 'auth' | 'onboarding' | 'app';
-
 export function App() {
   const referenceDate = getTodayISO();
 
-  // Auth & SaaS session state
-  const [authInitialized, setAuthInitialized] = useState(false);
-  const [sessionLoading, setSessionLoading] = useState(false);
-  const [sessionError, setSessionError] = useState<string | null>(null);
-  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
-  const [viewMode, setViewMode] = useState<AppViewMode>('landing');
-  const [authInitialMode, setAuthInitialMode] = useState<AuthMode>('signin');
-  const [isDemoMode, setIsDemoMode] = useState(false);
-  const hydratingUidRef = useRef<string | null>(null);
+  const [announcement, setAnnouncement] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
 
-  const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
-  const [activeStore, setActiveStore] = useState<BusinessStore | null>(null);
-  const [auditLogs, setAuditLogs] = useState<AuditLogRecord[]>([]);
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('local');
+  const announce = useCallback((msg: string) => {
+    setAnnouncement(msg);
+    setToast(msg);
+  }, []);
+
+  const session = useMerchantSession(announce);
+  const {
+    authInitialized,
+    sessionLoading,
+    sessionError,
+    firebaseUser,
+    viewMode,
+    setViewMode,
+    authInitialMode,
+    setAuthInitialMode,
+    isDemoMode,
+    setIsDemoMode,
+    userProfile,
+    setUserProfile,
+    activeStore,
+    setActiveStore,
+    auditLogs,
+    syncStatus,
+    setSyncStatus,
+    cloudProducts,
+    setCloudProducts,
+    cloudMovements,
+    setCloudMovements,
+    cloudCampaigns,
+    setCloudCampaigns,
+    cloudSuppliers,
+    setCloudSuppliers,
+    cloudCustomers,
+    setCloudCustomers,
+    cloudPurchaseOrders,
+    setCloudPurchaseOrders,
+    cloudSalesOrders,
+    setCloudSalesOrders,
+    cloudExpenses,
+    setCloudExpenses,
+    hydrateAuthenticatedSession,
+    handleLogout: sessionLogout,
+  } = session;
 
   // Demo state (strictly isolated in browser localStorage)
   const [demoState, setDemoState] = useState<AppStateV2>(() => loadAppState().state);
   const [demoCommerce, setDemoCommerce] = useState(() => createDemoCommerceData(referenceDate));
-
-  // Authenticated SaaS state (authoritative from MongoDB)
-  const [cloudProducts, setCloudProducts] = useState<Product[]>([]);
-  const [cloudMovements, setCloudMovements] = useState<AppStateV2['movements']>([]);
-  const [cloudCampaigns, setCloudCampaigns] = useState<CampaignRecord[]>([]);
-  const [cloudSuppliers, setCloudSuppliers] = useState<Supplier[]>([]);
-  const [cloudCustomers, setCloudCustomers] = useState<Customer[]>([]);
-  const [cloudPurchaseOrders, setCloudPurchaseOrders] = useState<PurchaseOrder[]>([]);
-  const [cloudSalesOrders, setCloudSalesOrders] = useState<SalesOrder[]>([]);
-  const [cloudExpenses, setCloudExpenses] = useState<ExpenseRecord[]>([]);
 
   // Shared UI state
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
@@ -117,139 +114,8 @@ export function App() {
     mode: StockActionMode;
     product: Product | null;
   }>({ open: false, mode: 'restock', product: null });
-  const [announcement, setAnnouncement] = useState('');
-  const [toast, setToast] = useState<string | null>(null);
 
-  const announce = useCallback((msg: string) => {
-    setAnnouncement(msg);
-    setToast(msg);
-  }, []);
-
-  /**
-   * Shared helper for all cloud mutation handlers.
-   * Enforces the guard-sync-try-catch pattern in one place, eliminating
-   * repetition across every inventory and commerce handler.
-   */
-  const cloudMutate = useCallback(
-    async <T,>(
-      fn: () => Promise<T>,
-      onSuccess: (result: T) => void,
-      successMsg: string,
-      errorMsg: string,
-    ): Promise<void> => {
-      if (!activeStore) {
-        announce('No active merchant store selected.');
-        return;
-      }
-      setSyncStatus('syncing');
-      try {
-        const result = await fn();
-        onSuccess(result);
-        setSyncStatus('synced');
-        if (successMsg) announce(successMsg);
-      } catch (err) {
-        setSyncStatus('error');
-        announce(err instanceof Error ? err.message : errorMsg);
-      }
-    },
-    [activeStore, announce],
-  );
-
-  // Hydrate authenticated merchant session from MongoDB.
-  // force=true bypasses the duplicate-call guard and refreshes the Firebase ID token.
-  const hydrateAuthenticatedSession = useCallback(async (user: User, force = false) => {
-    if (!user.emailVerified) {
-      setSessionLoading(false);
-      setSessionError(null);
-      setAuthInitialMode('verify');
-      setViewMode('auth');
-      return;
-    }
-
-    // Prevent concurrent duplicate hydrations for the same uid
-    if (!force && hydratingUidRef.current === user.uid) {
-      return;
-    }
-    hydratingUidRef.current = user.uid;
-    setSessionLoading(true);
-    setSessionError(null);
-    setSyncStatus('syncing');
-
-    try {
-      // After onboarding (force=true), invalidate the cached token so the server
-      // receives a fresh token that reflects the latest Firebase Auth state.
-      if (force) {
-        await user.getIdToken(true).catch(() => {/* ignore token refresh failures */});
-      }
-
-      const session = await saasApi.getSession();
-      setUserProfile(session.profile);
-
-      if (!session.profile.onboardingCompleted || session.stores.length === 0) {
-        // Profile exists but no store yet — show onboarding wizard
-        setViewMode('onboarding');
-        setSyncStatus('local');
-        return;
-      }
-
-      const store =
-        session.stores.find((s) => s.storeId === session.profile.activeStoreId) ??
-        session.stores[0]!;
-      setActiveStore(store);
-
-      const [biz, inv, comm] = await Promise.all([
-        saasApi.getBusiness(store.storeId),
-        saasApi.getInventory(store.storeId),
-        saasApi.getCommerce(store.storeId),
-      ]);
-
-      setActiveStore(biz.store);
-      setAuditLogs(biz.auditLogs);
-      setCloudProducts(inv.products);
-      setCloudMovements(inv.movements);
-      setCloudCampaigns(inv.campaigns);
-      setCloudSuppliers(comm.suppliers);
-      setCloudCustomers(comm.customers);
-      setCloudPurchaseOrders(comm.purchaseOrders);
-      setCloudSalesOrders(comm.salesOrders);
-      setCloudExpenses(comm.expenses);
-      setIsDemoMode(false);
-      setSyncStatus('synced');
-      setViewMode('app');
-    } catch (err) {
-      setSyncStatus('error');
-      const msg = err instanceof Error ? err.message : 'Failed to load your merchant store from MongoDB.';
-      setSessionError(msg);
-      announce(msg);
-    } finally {
-      hydratingUidRef.current = null;
-      setSessionLoading(false);
-    }
-  }, [announce]);
-
-  // Listen to Firebase Auth state
-  useEffect(() => {
-    void checkGoogleRedirectResult();
-    const unsub = subscribeToAuthState((user) => {
-      setFirebaseUser(user);
-      setAuthInitialized(true);
-      if (user) {
-        void hydrateAuthenticatedSession(user);
-      } else {
-        setUserProfile(null);
-        setActiveStore(null);
-        setCloudProducts([]);
-        setCloudMovements([]);
-        setCloudCampaigns([]);
-        setCloudSuppliers([]);
-        setCloudCustomers([]);
-        setCloudPurchaseOrders([]);
-        setCloudSalesOrders([]);
-        setCloudExpenses([]);
-      }
-    });
-    return unsub;
-  }, [hydrateAuthenticatedSession]);
+  const cloudMutate = useCloudMutation(activeStore, setSyncStatus, announce);
 
   // Persist demo state strictly to localStorage only when in Demo Mode
   useEffect(() => {
@@ -317,7 +183,6 @@ export function App() {
     return orderProfit > 0 ? orderProfit : metrics.realizedGrossProfit;
   }, [salesOrders, metrics.realizedGrossProfit]);
 
-  // Derived real in-app notifications
   const notifications: AppNotification[] = useMemo(
     () =>
       deriveNotifications({
@@ -333,653 +198,59 @@ export function App() {
   const urgentCount = metrics.expiredCount + metrics.nearExpiryCount + metrics.outOfStockCount;
   const hasDemoItems = isDemoMode && demoState.products.some((p) => p.isDemo);
 
-  const handleLogout = async () => {
-    await logoutFirebaseAuth();
-    setFirebaseUser(null);
-    setUserProfile(null);
-    setActiveStore(null);
-    setIsDemoMode(false);
-    setViewMode('landing');
+  const handleLogout = useCallback(async () => {
+    await sessionLogout();
     setActiveTab('dashboard');
-    announce('Signed out safely.');
-  };
+  }, [sessionLogout]);
 
-  // ── Product & Inventory Handlers ────────────────────────────────
-  const handleAddProduct = async (values: ProductFormValues) => {
-    if (isDemoMode) {
-      const id = `prod-${Date.now()}`;
-      const newProduct: Product = {
-        id,
-        ...values,
-        lastSaleDate: null,
-        salesHistory: [],
-        batches: [
-          {
-            id: `${id}-b1`,
-            productId: id,
-            quantity: values.quantity,
-            purchaseDate: referenceDate,
-            expiryDate: values.isPerishable ? values.expiryDate : null,
-            costPrice: values.costPrice,
-            sellingPrice: values.sellingPrice,
-            supplier: values.supplier,
-          },
-        ],
-        createdAt: referenceDate,
-        isDemo: false,
-      };
-      setDemoState((prev) => ({
-        ...prev,
-        products: [newProduct, ...prev.products],
-        movements: [
-          {
-            id: `mov-${Date.now()}`,
-            timestamp: new Date().toISOString(),
-            date: referenceDate,
-            productId: id,
-            productName: values.name,
-            batchId: `${id}-b1`,
-            movementType: 'STOCK_RECEIVED',
-            quantityDelta: values.quantity,
-            unit: values.unit,
-            reason: 'Initial stock added',
-            costImpact: Math.round(values.quantity * values.costPrice * 100) / 100,
-          },
-          ...prev.movements,
-        ],
-      }));
-      announce(`Added ${values.name} to demo inventory.`);
-      return;
-    }
+  const enterDemoMode = useCallback(() => {
+    setIsDemoMode(true);
+    setSyncStatus('local');
+    setActiveTab('dashboard');
+    setViewMode('app');
+  }, [setIsDemoMode, setSyncStatus, setViewMode]);
 
-    await cloudMutate(
-      () => saasApi.mutateInventory<{ product: Product; movement: AppStateV2['movements'][number] }>(
-        activeStore!.storeId,
-        { action: 'create-product', product: values },
-      ),
-      (res) => {
-        setCloudProducts((prev) => [res.product, ...prev]);
-        setCloudMovements((prev) => [res.movement, ...prev]);
-      },
-      `Added ${values.name} to cloud inventory.`,
-      `Failed to add ${values.name}.`,
-    );
-  };
+  const inventoryActions = useInventoryActions({
+    isDemoMode,
+    referenceDate,
+    activeStore,
+    demoState,
+    setDemoState,
+    products,
+    setCloudProducts,
+    setCloudMovements,
+    setCloudCampaigns,
+    cloudMutate,
+    announce,
+  });
 
-  const handleEditProduct = async (productId: string, values: ProductFormValues) => {
-    if (isDemoMode) {
-      setDemoState((prev) => ({
-        ...prev,
-        products: prev.products.map((p) =>
-          p.id === productId
-            ? {
-                ...p,
-                ...values,
-                batches:
-                  p.batches.length <= 1
-                    ? [
-                        {
-                          id: p.batches[0]?.id ?? `${p.id}-b1`,
-                          productId: p.id,
-                          quantity: values.quantity,
-                          purchaseDate: p.batches[0]?.purchaseDate ?? p.createdAt,
-                          expiryDate: values.isPerishable ? values.expiryDate : null,
-                          costPrice: values.costPrice,
-                          sellingPrice: values.sellingPrice,
-                          supplier: values.supplier,
-                        },
-                      ]
-                    : p.batches,
-              }
-            : p,
-        ),
-      }));
-      announce(`Updated ${values.name}.`);
-      return;
-    }
-    await cloudMutate(
-      () => saasApi.mutateInventory<{ product: Product }>(activeStore!.storeId, {
-        action: 'update-product',
-        productId,
-        product: values,
-      }),
-      (res) => setCloudProducts((prev) => prev.map((p) => (p.id === productId ? res.product : p))),
-      `Updated ${values.name}.`,
-      `Failed to update ${values.name}.`,
-    );
-  };
-
-  const handleDeleteProduct = async (productId: string) => {
-    const target = products.find((p) => p.id === productId);
-    if (isDemoMode) {
-      setDemoState((prev) => ({
-        ...prev,
-        products: prev.products.filter((p) => p.id !== productId),
-      }));
-      if (target) announce(`Deleted ${target.name} from inventory.`);
-      return;
-    }
-    await cloudMutate(
-      () => saasApi.mutateInventory(activeStore!.storeId, { action: 'delete-product', productId }),
-      () => setCloudProducts((prev) => prev.filter((p) => p.id !== productId)),
-      target ? `Deleted ${target.name} from cloud inventory.` : 'Product deleted.',
-      'Failed to delete product.',
-    );
-  };
-
-  const handleStockAction = async (payload: StockActionPayload) => {
-    if (isDemoMode) {
-      const target = demoState.products.find((p) => p.id === payload.productId);
-      if (!target) return;
-      const result =
-        payload.mode === 'restock'
-          ? addStockBatch(target, payload.qty, payload.date, {
-              expiryDate: payload.expiryDate,
-              supplier: payload.supplier,
-              reason: payload.reason,
-            })
-          : payload.mode === 'sale'
-            ? applyFefoSale(target, payload.qty, payload.date, {
-                isClearance: payload.isClearance,
-                reason: payload.reason,
-                referenceDate,
-              })
-            : applyDamagedOrExpiredWriteOff(
-                target,
-                payload.qty,
-                payload.date,
-                payload.mode === 'expired_writeoff' ? 'EXPIRED_WRITEOFF' : 'DAMAGED',
-                payload.reason,
-              );
-      if (result.error) {
-        announce(result.error);
-        return;
-      }
-      setDemoState((prev) => ({
-        ...prev,
-        products: prev.products.map((p) => (p.id === target.id ? result.product : p)),
-        movements: [...result.movements, ...prev.movements],
-      }));
-      announce('Stock updated.');
-      return;
-    }
-
-    await cloudMutate(
-      () => saasApi.mutateInventory<{ product: Product; movements: AppStateV2['movements'] }>(
-        activeStore!.storeId,
-        { action: 'stock-action', ...payload },
-      ),
-      (res) => {
-        setCloudProducts((prev) => prev.map((p) => (p.id === payload.productId ? res.product : p)));
-        setCloudMovements((prev) => [...res.movements, ...prev]);
-      },
-      'Stock mutation saved to MongoDB.',
-      'Failed to save stock update.',
-    );
-  };
-
-  const handleImportProducts = async (imported: Product[]) => {
-    if (isDemoMode) {
-      setDemoState((prev) => ({ ...prev, products: [...imported, ...prev.products] }));
-      announce(`Imported ${imported.length} products.`);
-      return;
-    }
-    await cloudMutate(
-      () => saasApi.mutateInventory<{ importedCount: number; products: Product[] }>(
-        activeStore!.storeId,
-        { action: 'import-csv', products: imported },
-      ),
-      (res) => setCloudProducts((prev) => [...res.products, ...prev]),
-      `Imported ${imported.length} products to MongoDB.`,
-      'Failed to import products.',
-    );
-  };
-
-  const handleSaveCampaign = async (campaign: CampaignRecord) => {
-    if (isDemoMode) {
-      setDemoState((prev) => ({ ...prev, campaigns: [campaign, ...prev.campaigns] }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateInventory(activeStore!.storeId, { action: 'save-campaign', campaign }),
-      () => setCloudCampaigns((prev) => [campaign, ...prev]),
-      'Saved promotional campaign to MongoDB.',
-      'Failed to save promotional campaign.',
-    );
-  };
-
-  // ── Commerce Handlers (Demo + MongoDB) ──────────────────────────
-  const handleUpsertSupplier = async (
-    data: Omit<Supplier, 'id' | 'storeId' | 'ownerUid' | 'archived' | 'createdAt' | 'updatedAt'>,
-    existingId?: string,
-  ) => {
-    if (isDemoMode) {
-      const now = new Date().toISOString();
-      if (existingId) {
-        setDemoCommerce((prev) => ({
-          ...prev,
-          suppliers: prev.suppliers.map((s) => (s.id === existingId ? { ...s, ...data, updatedAt: now } : s)),
-        }));
-      } else {
-        const sup: Supplier = {
-          id: `demo-sup-${Date.now()}`,
-          storeId: 'demo',
-          ownerUid: 'demo',
-          ...data,
-          archived: false,
-          createdAt: now,
-          updatedAt: now,
-        };
-        setDemoCommerce((prev) => ({ ...prev, suppliers: [sup, ...prev.suppliers] }));
-      }
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce<{ supplier: Supplier }>(activeStore!.storeId, {
-        action: 'upsert-supplier',
-        id: existingId,
-        supplier: data,
-      }),
-      (res) => setCloudSuppliers((prev) =>
-        existingId
-          ? prev.map((s) => (s.id === existingId ? res.supplier : s))
-          : [res.supplier, ...prev],
-      ),
-      existingId ? 'Supplier updated.' : 'Supplier added.',
-      'Failed to save supplier.',
-    );
-  };
-
-  const handleArchiveSupplier = async (id: string) => {
-    if (isDemoMode) {
-      setDemoCommerce((prev) => ({
-        ...prev,
-        suppliers: prev.suppliers.map((s) => (s.id === id ? { ...s, archived: true } : s)),
-      }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce(activeStore!.storeId, { action: 'archive-supplier', id }),
-      () => setCloudSuppliers((prev) => prev.filter((s) => s.id !== id)),
-      'Supplier archived.',
-      'Failed to archive supplier.',
-    );
-  };
-
-  const handleUpsertCustomer = async (
-    data: Omit<Customer, 'id' | 'storeId' | 'ownerUid' | 'archived' | 'createdAt' | 'updatedAt'>,
-    existingId?: string,
-  ) => {
-    if (isDemoMode) {
-      const now = new Date().toISOString();
-      if (existingId) {
-        setDemoCommerce((prev) => ({
-          ...prev,
-          customers: prev.customers.map((c) => (c.id === existingId ? { ...c, ...data, updatedAt: now } : c)),
-        }));
-      } else {
-        const cust: Customer = {
-          id: `demo-cust-${Date.now()}`,
-          storeId: 'demo',
-          ownerUid: 'demo',
-          ...data,
-          archived: false,
-          createdAt: now,
-          updatedAt: now,
-        };
-        setDemoCommerce((prev) => ({ ...prev, customers: [cust, ...prev.customers] }));
-      }
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce<{ customer: Customer }>(activeStore!.storeId, {
-        action: 'upsert-customer',
-        id: existingId,
-        customer: data,
-      }),
-      (res) => setCloudCustomers((prev) =>
-        existingId
-          ? prev.map((c) => (c.id === existingId ? res.customer : c))
-          : [res.customer, ...prev],
-      ),
-      existingId ? 'Customer updated.' : 'Customer added.',
-      'Failed to save customer.',
-    );
-  };
-
-  const handleArchiveCustomer = async (id: string) => {
-    if (isDemoMode) {
-      setDemoCommerce((prev) => ({
-        ...prev,
-        customers: prev.customers.map((c) => (c.id === id ? { ...c, archived: true } : c)),
-      }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce(activeStore!.storeId, { action: 'archive-customer', id }),
-      () => setCloudCustomers((prev) => prev.filter((c) => c.id !== id)),
-      'Customer archived.',
-      'Failed to archive customer.',
-    );
-  };
-
-  const handleCreatePo = async (payload: {
-    supplierId: string;
-    expectedDeliveryDate: string;
-    discountAmount: number;
-    taxAmount: number;
-    paidAmount: number;
-    notes: string;
-    status: 'Draft' | 'Ordered';
-    items: Array<{ productId: string; orderedQty: number; unitCost: number; expiryDate: string | null }>;
-  }) => {
-    if (isDemoMode) {
-      const sup = demoCommerce.suppliers.find((s) => s.id === payload.supplierId);
-      const now = new Date().toISOString();
-      const poItems = payload.items.map((i) => {
-        const p = demoState.products.find((pr) => pr.id === i.productId)!;
-        return { ...i, productName: p.name, sku: p.sku, receivedQty: 0 };
-      });
-      const total = poItems.reduce((a, i) => a + i.orderedQty * i.unitCost, 0);
-      const po: PurchaseOrder = {
-        id: `demo-po-${Date.now()}`,
-        poNumber: `PO-DEMO-${Date.now().toString().slice(-4)}`,
-        storeId: 'demo',
-        ownerUid: 'demo',
-        supplierId: payload.supplierId,
-        supplierName: sup?.name ?? 'Supplier',
-        status: payload.status,
-        items: poItems,
-        subtotal: total,
-        taxAmount: 0,
-        discountAmount: 0,
-        totalAmount: total,
-        paidAmount: payload.paidAmount,
-        outstandingAmount: Math.max(0, total - payload.paidAmount),
-        expectedDeliveryDate: payload.expectedDeliveryDate,
-        notes: payload.notes,
-        receiptKeys: [],
-        createdAt: now,
-        updatedAt: now,
-      };
-      setDemoCommerce((prev) => ({ ...prev, purchaseOrders: [po, ...prev.purchaseOrders] }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce<{ purchaseOrder: PurchaseOrder }>(activeStore!.storeId, {
-        action: 'create-po',
-        po: payload,
-      }),
-      (res) => {
-        setCloudPurchaseOrders((prev) => [res.purchaseOrder, ...prev]);
-        announce(`Created ${res.purchaseOrder.poNumber}.`);
-      },
-      '',
-      'Failed to create purchase order.',
-    );
-  };
-
-  const handleReceivePo = async (payload: {
-    poId: string;
-    idempotencyKey: string;
-    receipts: Array<{ productId: string; receivedQty: number; expiryDate: string | null }>;
-  }) => {
-    if (isDemoMode) {
-      const po = demoCommerce.purchaseOrders.find((p) => p.id === payload.poId);
-      if (!po) return;
-      for (const rec of payload.receipts) {
-        const prod = demoState.products.find((p) => p.id === rec.productId);
-        if (!prod) continue;
-        const res = addStockBatch(prod, rec.receivedQty, referenceDate, {
-          expiryDate: rec.expiryDate,
-          supplier: po.supplierName,
-          reason: `PO Receipt ${po.poNumber}`,
-        });
-        if (!res.error) {
-          setDemoState((prev) => ({
-            ...prev,
-            products: prev.products.map((p) => (p.id === prod.id ? res.product : p)),
-            movements: [...res.movements, ...prev.movements],
-          }));
-        }
-      }
-      setDemoCommerce((prev) => ({
-        ...prev,
-        purchaseOrders: prev.purchaseOrders.map((p) =>
-          p.id === po.id
-            ? {
-                ...p,
-                status: 'Received',
-                items: p.items.map((it) => {
-                  const rec = payload.receipts.find((r) => r.productId === it.productId);
-                  return rec ? { ...it, receivedQty: it.receivedQty + rec.receivedQty } : it;
-                }),
-              }
-            : p,
-        ),
-      }));
-      announce('Received stock into inventory.');
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      async () => {
-        await saasApi.mutateCommerce(activeStore.storeId, { action: 'receive-po', ...payload });
-        const [inv, comm] = await Promise.all([
-          saasApi.getInventory(activeStore.storeId),
-          saasApi.getCommerce(activeStore.storeId),
-        ]);
-        return { inv, comm };
-      },
-      ({ inv, comm }) => {
-        setCloudProducts(inv.products);
-        setCloudMovements(inv.movements);
-        setCloudPurchaseOrders(comm.purchaseOrders);
-      },
-      'Stock received and batches updated.',
-      'Failed to receive purchase order.',
-    );
-  };  const handleUpdatePoStatus = async (poId: string, status: 'Ordered' | 'Cancelled') => {
-    if (isDemoMode) {
-      setDemoCommerce((prev) => ({
-        ...prev,
-        purchaseOrders: prev.purchaseOrders.map((p) => (p.id === poId ? { ...p, status } : p)),
-      }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce<{ purchaseOrder: PurchaseOrder }>(activeStore!.storeId, {
-        action: 'update-po-status',
-        poId,
-        status,
-      }),
-      (res) => setCloudPurchaseOrders((prev) => prev.map((p) => (p.id === poId ? res.purchaseOrder : p))),
-      `Purchase order status updated to ${status}.`,
-      'Failed to update purchase order status.',
-    );
-  };
-
-  const handleCreateSo = async (payload: {
-    customerId: string | null;
-    customerName: string;
-    paymentMethod: PaymentMethod;
-    discountAmount: number;
-    taxAmount: number;
-    paidAmount: number;
-    notes: string;
-    completeImmediately: boolean;
-    idempotencyKey: string;
-    items: Array<{ productId: string; quantity: number; discountPct: number }>;
-  }) => {
-    if (isDemoMode) {
-      const now = new Date().toISOString();
-      let subtotal = 0;
-      let totalCost = 0;
-      const soItems = payload.items.map((i) => {
-        const p = demoState.products.find((pr) => pr.id === i.productId)!;
-        const unit = p.sellingPrice * (1 - i.discountPct / 100);
-        const lineTotal = Math.round(unit * i.quantity * 100) / 100;
-        subtotal += lineTotal;
-        totalCost += p.costPrice * i.quantity;
-        const fefo = applyFefoSale(p, i.quantity, referenceDate, { referenceDate });
-        if (fefo.error) throw new Error(`${p.name}: ${fefo.error}`);
-        setDemoState((prev) => ({
-          ...prev,
-          products: prev.products.map((pr) => (pr.id === p.id ? fefo.product : pr)),
-          movements: [...fefo.movements, ...prev.movements],
-        }));
-        return {
-          productId: p.id,
-          productName: p.name,
-          sku: p.sku,
-          quantity: i.quantity,
-          unitPrice: p.sellingPrice,
-          discountPct: i.discountPct,
-          costPrice: p.costPrice,
-          lineTotal,
-        };
-      });
-      const totalAmount = Math.max(0, subtotal - payload.discountAmount);
-      const so: SalesOrder = {
-        id: `demo-so-${Date.now()}`,
-        invoiceNumber: `INV-DEMO-${Date.now().toString().slice(-4)}`,
-        storeId: 'demo',
-        ownerUid: 'demo',
-        customerId: payload.customerId,
-        customerName: payload.customerName,
-        status: 'Completed',
-        paymentMethod: payload.paymentMethod,
-        items: soItems,
-        subtotal,
-        discountAmount: payload.discountAmount,
-        taxAmount: 0,
-        totalAmount,
-        totalCost,
-        grossProfit: Math.round((totalAmount - totalCost) * 100) / 100,
-        paidAmount: payload.paidAmount,
-        outstandingAmount: Math.max(0, totalAmount - payload.paidAmount),
-        notes: payload.notes,
-        completionIdempotencyKey: payload.idempotencyKey,
-        createdAt: now,
-        updatedAt: now,
-      };
-      setDemoCommerce((prev) => ({ ...prev, salesOrders: [so, ...prev.salesOrders] }));
-      announce(`Completed ${so.invoiceNumber}.`);
-      return;
-    }
-
-    if (!activeStore) return;
-    await cloudMutate(
-      async () => {
-        const res = await saasApi.mutateCommerce<{ salesOrder: SalesOrder }>(activeStore.storeId, {
-          action: 'create-so',
-          so: payload,
-        });
-        const inv = await saasApi.getInventory(activeStore.storeId);
-        return { salesOrder: res.salesOrder, inv };
-      },
-      ({ salesOrder, inv }) => {
-        setCloudProducts(inv.products);
-        setCloudMovements(inv.movements);
-        setCloudSalesOrders((prev) => [salesOrder, ...prev]);
-        announce(`Completed ${salesOrder.invoiceNumber}.`);
-      },
-      '',
-      'Failed to create sales order.',
-    );
-  };
-
-  const handleRefundSo = async (soId: string) => {
-    if (isDemoMode) {
-      setDemoCommerce((prev) => ({
-        ...prev,
-        salesOrders: prev.salesOrders.map((o) => (o.id === soId ? { ...o, status: 'Refunded' } : o)),
-      }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      async () => {
-        await saasApi.mutateCommerce(activeStore.storeId, { action: 'refund-so', soId });
-        const [inv, comm] = await Promise.all([
-          saasApi.getInventory(activeStore.storeId),
-          saasApi.getCommerce(activeStore.storeId),
-        ]);
-        return { inv, comm };
-      },
-      ({ inv, comm }) => {
-        setCloudProducts(inv.products);
-        setCloudMovements(inv.movements);
-        setCloudSalesOrders(comm.salesOrders);
-      },
-      'Order refunded and inventory restored.',
-      'Failed to process refund.',
-    );
-  };
-
-  const handleUpsertExpense = async (
-    data: { category: ExpenseCategory; amount: number; date: string; description: string },
-    existingId?: string,
-  ) => {
-    if (isDemoMode) {
-      const now = new Date().toISOString();
-      const exp: ExpenseRecord = {
-        id: existingId ?? `demo-exp-${Date.now()}`,
-        storeId: 'demo',
-        ownerUid: 'demo',
-        ...data,
-        archived: false,
-        createdAt: now,
-        updatedAt: now,
-      };
-      setDemoCommerce((prev) => ({ ...prev, expenses: [exp, ...prev.expenses] }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce<{ expense: ExpenseRecord }>(activeStore!.storeId, {
-        action: 'upsert-expense',
-        id: existingId,
-        expense: data,
-      }),
-      (res) => setCloudExpenses((prev) =>
-        existingId
-          ? prev.map((e) => (e.id === existingId ? res.expense : e))
-          : [res.expense, ...prev],
-      ),
-      existingId ? 'Expense updated.' : 'Expense recorded.',
-      'Failed to save expense.',
-    );
-  };
-
-  const handleArchiveExpense = async (id: string) => {
-    if (isDemoMode) {
-      setDemoCommerce((prev) => ({
-        ...prev,
-        expenses: prev.expenses.filter((e) => e.id !== id),
-      }));
-      return;
-    }
-    if (!activeStore) return;
-    await cloudMutate(
-      () => saasApi.mutateCommerce(activeStore!.storeId, { action: 'archive-expense', id }),
-      () => setCloudExpenses((prev) => prev.filter((e) => e.id !== id)),
-      'Expense archived.',
-      'Failed to archive expense.',
-    );
-  };
+  const commerceActions = useCommerceActions({
+    isDemoMode,
+    referenceDate,
+    activeStore,
+    demoState,
+    setDemoState,
+    demoCommerce,
+    setDemoCommerce,
+    setCloudProducts,
+    setCloudMovements,
+    setCloudSuppliers,
+    setCloudCustomers,
+    setCloudPurchaseOrders,
+    setCloudSalesOrders,
+    setCloudExpenses,
+    cloudMutate,
+    announce,
+  });
 
   // ── Route Views ──────────────────────────────────────────────────
   if (!authInitialized || (firebaseUser && sessionLoading)) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-[#faf8f4] text-sm font-medium text-emerald-900" role="status" aria-live="polite">
+      <main
+        className="flex min-h-screen items-center justify-center bg-[#faf8f4] text-sm font-medium text-emerald-900"
+        role="status"
+        aria-live="polite"
+      >
         Loading VyapNexa AI...
       </main>
     );
@@ -988,9 +259,11 @@ export function App() {
   if (firebaseUser && sessionError && viewMode !== 'app') {
     return (
       <main className="flex min-h-screen items-center justify-center bg-[#faf8f4] px-4">
-        <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm space-y-4">
+        <div className="max-w-md space-y-4 rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm">
           <h1 className="text-lg font-bold text-slate-900">Unable to Load Merchant Store</h1>
-          <p className="text-xs text-rose-700" role="alert">{sessionError}</p>
+          <p className="text-xs text-rose-700" role="alert">
+            {sessionError}
+          </p>
           <div className="flex justify-center gap-2">
             <button
               type="button"
@@ -1023,12 +296,7 @@ export function App() {
           setAuthInitialMode('signup');
           setViewMode('auth');
         }}
-        onExploreDemo={() => {
-          setIsDemoMode(true);
-          setSyncStatus('local');
-          setActiveTab('dashboard');
-          setViewMode('app');
-        }}
+        onExploreDemo={enterDemoMode}
       />
     );
   }
@@ -1039,19 +307,9 @@ export function App() {
         initialMode={authInitialMode}
         userEmail={firebaseUser?.email ?? ''}
         onBackToLanding={() => setViewMode('landing')}
-        onExploreDemo={() => {
-          setIsDemoMode(true);
-          setSyncStatus('local');
-          setActiveTab('dashboard');
-          setViewMode('app');
-        }}
+        onExploreDemo={enterDemoMode}
         onAuthenticated={() => {
-          // firebaseUser state may not be updated yet when this callback fires.
-          // Use firebaseUser if available; the auth-state listener will also fire
-          // and will trigger hydrateAuthenticatedSession independently.
           if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser, true);
-          // If firebaseUser is null in state (race), the auth-state listener will
-          // fire shortly and call hydrateAuthenticatedSession on its own.
         }}
         onLogout={() => void handleLogout()}
       />
@@ -1063,27 +321,16 @@ export function App() {
       <OnboardingWizard
         profile={userProfile}
         onCompleted={(confirmedProfile, confirmedStoreId) => {
-          // Apply the confirmed profile immediately so we don't re-enter onboarding
-          // even if the subsequent full hydration fails transiently.
           if (confirmedProfile) {
             setUserProfile(confirmedProfile);
           }
-          // Now force-refresh the full session from MongoDB (gets store data).
-          // force=true ensures the Firebase ID token is refreshed and the ref guard is bypassed.
           if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser, true);
-          else {
-            // firebaseUser is null in state (race) — navigate to loading; auth listener will fire
-            setViewMode('landing');
+          else setViewMode('landing');
+          if (confirmedStoreId) {
+            console.debug('[VyapNexa] Onboarding confirmed storeId:', confirmedStoreId);
           }
-          // Log the confirmed storeId for diagnostics (not shown in UI)
-          if (confirmedStoreId) console.debug('[VyapNexa] Onboarding confirmed storeId:', confirmedStoreId);
         }}
-        onExploreDemo={() => {
-          setIsDemoMode(true);
-          setSyncStatus('local');
-          setActiveTab('dashboard');
-          setViewMode('app');
-        }}
+        onExploreDemo={enterDemoMode}
       />
     );
   }
@@ -1183,11 +430,11 @@ export function App() {
           movements={movements}
           triageMap={triageMap}
           settings={settings}
-          onAddProduct={(v) => void handleAddProduct(v)}
-          onEditProduct={(id, v) => void handleEditProduct(id, v)}
-          onDeleteProduct={(id) => void handleDeleteProduct(id)}
-          onStockAction={(p) => void handleStockAction(p)}
-          onImportProducts={(imp) => void handleImportProducts(imp)}
+          onAddProduct={(v) => void inventoryActions.handleAddProduct(v)}
+          onEditProduct={(id, v) => void inventoryActions.handleEditProduct(id, v)}
+          onDeleteProduct={(id) => void inventoryActions.handleDeleteProduct(id)}
+          onStockAction={(p) => void inventoryActions.handleStockAction(p)}
+          onImportProducts={(imp) => void inventoryActions.handleImportProducts(imp)}
           onExportJsonBackup={() => {
             const stateToExport: AppStateV2 = isDemoMode
               ? demoState
@@ -1220,7 +467,7 @@ export function App() {
               setDemoState(parsed.state);
               announce(`Restored backup with ${parsed.state.products.length} products.`);
             } else {
-              void handleImportProducts(parsed.state.products);
+              void inventoryActions.handleImportProducts(parsed.state.products);
             }
           }}
           onAnnounce={announce}
@@ -1258,8 +505,8 @@ export function App() {
           products={products}
           settings={settings}
           gstin={activeStore?.gstin}
-          onCreateSo={handleCreateSo}
-          onRefundSo={handleRefundSo}
+          onCreateSo={commerceActions.handleCreateSo}
+          onRefundSo={commerceActions.handleRefundSo}
         />
       )}
 
@@ -1269,9 +516,9 @@ export function App() {
           suppliers={suppliers}
           products={products}
           settings={settings}
-          onCreatePo={handleCreatePo}
-          onReceivePo={handleReceivePo}
-          onUpdatePoStatus={handleUpdatePoStatus}
+          onCreatePo={commerceActions.handleCreatePo}
+          onReceivePo={commerceActions.handleReceivePo}
+          onUpdatePoStatus={commerceActions.handleUpdatePoStatus}
         />
       )}
 
@@ -1280,8 +527,8 @@ export function App() {
           suppliers={suppliers}
           purchaseOrders={purchaseOrders}
           currencySymbol={settings.currencySymbol}
-          onUpsertSupplier={handleUpsertSupplier}
-          onArchiveSupplier={handleArchiveSupplier}
+          onUpsertSupplier={commerceActions.handleUpsertSupplier}
+          onArchiveSupplier={commerceActions.handleArchiveSupplier}
         />
       )}
 
@@ -1290,8 +537,8 @@ export function App() {
           customers={customers}
           salesOrders={salesOrders}
           currencySymbol={settings.currencySymbol}
-          onUpsertCustomer={handleUpsertCustomer}
-          onArchiveCustomer={handleArchiveCustomer}
+          onUpsertCustomer={commerceActions.handleUpsertCustomer}
+          onArchiveCustomer={commerceActions.handleArchiveCustomer}
         />
       )}
 
@@ -1300,8 +547,8 @@ export function App() {
           expenses={expenses}
           recordedGrossProfit={recordedGrossProfit}
           currencySymbol={settings.currencySymbol}
-          onUpsertExpense={handleUpsertExpense}
-          onArchiveExpense={handleArchiveExpense}
+          onUpsertExpense={commerceActions.handleUpsertExpense}
+          onArchiveExpense={commerceActions.handleArchiveExpense}
         />
       )}
 
@@ -1313,7 +560,7 @@ export function App() {
           customDiscounts={customDiscounts}
           initialSelectedIds={promoInitialIds}
           campaigns={campaigns}
-          onSaveCampaign={(c) => void handleSaveCampaign(c)}
+          onSaveCampaign={(c) => void inventoryActions.handleSaveCampaign(c)}
           onAnnounce={announce}
         />
       )}
@@ -1364,7 +611,11 @@ export function App() {
         onClose={() => setSettingsOpen(false)}
         onSave={(nextSettings, nextThresholds) => {
           if (isDemoMode) {
-            setDemoState((prev) => ({ ...prev, settings: nextSettings, thresholds: nextThresholds }));
+            setDemoState((prev) => ({
+              ...prev,
+              settings: nextSettings,
+              thresholds: nextThresholds,
+            }));
             announce('Saved demo triage settings.');
           }
         }}
@@ -1388,7 +639,7 @@ export function App() {
         }
         onClose={() => setQuickModal({ open: false, mode: 'restock', product: null })}
         onConfirm={(payload) => {
-          void handleStockAction(payload);
+          void inventoryActions.handleStockAction(payload);
           setQuickModal({ open: false, mode: 'restock', product: null });
         }}
       />

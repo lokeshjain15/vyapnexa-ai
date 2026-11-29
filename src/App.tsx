@@ -1,0 +1,450 @@
+import { useEffect, useMemo, useState } from 'react';
+import {
+  computeCategoryDistribution,
+  computeDashboardMetrics,
+  computeHealthBreakdown,
+  computeRecordedSalesTrend,
+} from './domain/analyticsEngine';
+import {
+  addStockBatch,
+  applyDamagedOrExpiredWriteOff,
+  applyFefoSale,
+} from './domain/batchEngine';
+import { getTodayISO } from './domain/dateUtils';
+import { analyzeInventory } from './domain/triageEngine';
+import type { AppStateV2, CampaignRecord, Product } from './domain/types';
+import {
+  createInitialDemoState,
+  exportStateBackupJson,
+  loadAppState,
+  parseAndValidateBackupJson,
+  saveAppState,
+} from './data/storage';
+import { AppShell, type ActiveTab } from './components/layout/AppShell';
+import { OnboardingTour } from './components/layout/OnboardingTour';
+import { SettingsModal } from './components/layout/SettingsModal';
+import { DashboardView } from './components/dashboard/DashboardView';
+import { InventoryView } from './components/inventory/InventoryView';
+import type { ProductFormValues } from './components/inventory/ProductFormModal';
+import {
+  StockActionModal,
+  type StockActionMode,
+  type StockActionPayload,
+} from './components/inventory/StockActionModal';
+import { ClearanceView } from './components/clearance/ClearanceView';
+import { PromoAssistantView } from './components/promo/PromoAssistantView';
+import { AnalyticsView } from './components/analytics/AnalyticsView';
+import { ConfirmDialog } from './components/ui/ConfirmDialog';
+
+export function App() {
+  const [appState, setAppState] = useState<AppStateV2>(() => loadAppState().state);
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
+  const [customDiscounts, setCustomDiscounts] = useState<Record<string, number>>({});
+  const [promoInitialIds, setPromoInitialIds] = useState<string[]>([]);
+  const [settingsOpen, setSettingsOpen] = useState(false);
+  const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [quickModal, setQuickModal] = useState<{
+    open: boolean;
+    mode: StockActionMode;
+    product: Product | null;
+  }>({ open: false, mode: 'restock', product: null });
+  const [announcement, setAnnouncement] = useState('');
+  const [toast, setToast] = useState<string | null>(null);
+
+  useEffect(() => {
+    saveAppState(appState);
+  }, [appState]);
+
+  useEffect(() => {
+    if (!toast) return;
+    const id = setTimeout(() => setToast(null), 3500);
+    return () => clearTimeout(id);
+  }, [toast]);
+
+  const referenceDate = getTodayISO();
+
+  const triageMap = useMemo(
+    () =>
+      analyzeInventory(appState.products, {
+        referenceDate,
+        thresholds: appState.thresholds,
+        settings: appState.settings,
+      }),
+    [appState.products, appState.thresholds, appState.settings, referenceDate],
+  );
+
+  const metrics = useMemo(
+    () => computeDashboardMetrics(appState.products, triageMap, appState.settings),
+    [appState.products, triageMap, appState.settings],
+  );
+
+  const healthBreakdown = useMemo(
+    () => computeHealthBreakdown(appState.products, triageMap),
+    [appState.products, triageMap],
+  );
+
+  const categoryDistribution = useMemo(
+    () => computeCategoryDistribution(appState.products, triageMap),
+    [appState.products, triageMap],
+  );
+
+  const salesTrend = useMemo(
+    () => computeRecordedSalesTrend(appState.products, 14, referenceDate),
+    [appState.products, referenceDate],
+  );
+
+  const urgentCount =
+    metrics.expiredCount + metrics.nearExpiryCount + metrics.outOfStockCount;
+  const hasDemoItems = appState.products.some((p) => p.isDemo);
+
+  const announce = (msg: string) => {
+    setAnnouncement(msg);
+    setToast(msg);
+  };
+
+  const handleAddProduct = (values: ProductFormValues) => {
+    const id = `prod-${Date.now()}`;
+    const newProduct: Product = {
+      id,
+      ...values,
+      lastSaleDate: null,
+      salesHistory: [],
+      batches: [
+        {
+          id: `${id}-b1`,
+          productId: id,
+          quantity: values.quantity,
+          purchaseDate: referenceDate,
+          expiryDate: values.isPerishable ? values.expiryDate : null,
+          costPrice: values.costPrice,
+          sellingPrice: values.sellingPrice,
+          supplier: values.supplier,
+        },
+      ],
+      createdAt: referenceDate,
+      isDemo: false,
+    };
+    setAppState((prev) => ({
+      ...prev,
+      products: [newProduct, ...prev.products],
+      movements: [
+        {
+          id: `mov-${Date.now()}`,
+          timestamp: new Date().toISOString(),
+          date: referenceDate,
+          productId: id,
+          productName: values.name,
+          batchId: `${id}-b1`,
+          movementType: 'STOCK_RECEIVED',
+          quantityDelta: values.quantity,
+          unit: values.unit,
+          reason: 'Initial stock added',
+          costImpact: Math.round(values.quantity * values.costPrice * 100) / 100,
+        },
+        ...prev.movements,
+      ],
+    }));
+    announce(`Added ${values.name} to inventory.`);
+  };
+
+  const handleEditProduct = (productId: string, values: ProductFormValues) => {
+    setAppState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) =>
+        p.id === productId
+          ? {
+              ...p,
+              ...values,
+              batches:
+                p.batches.length <= 1
+                  ? [
+                      {
+                        id: p.batches[0]?.id ?? `${p.id}-b1`,
+                        productId: p.id,
+                        quantity: values.quantity,
+                        purchaseDate: p.batches[0]?.purchaseDate ?? p.createdAt,
+                        expiryDate: values.isPerishable ? values.expiryDate : null,
+                        costPrice: values.costPrice,
+                        sellingPrice: values.sellingPrice,
+                        supplier: values.supplier,
+                      },
+                    ]
+                  : p.batches,
+            }
+          : p,
+      ),
+    }));
+    announce(`Updated ${values.name}.`);
+  };
+
+  const handleDeleteProduct = (productId: string) => {
+    const target = appState.products.find((p) => p.id === productId);
+    setAppState((prev) => ({
+      ...prev,
+      products: prev.products.filter((p) => p.id !== productId),
+    }));
+    if (target) {
+      announce(`Deleted ${target.name} from inventory.`);
+    }
+  };
+
+  const handleStockAction = (payload: StockActionPayload) => {
+    const target = appState.products.find((p) => p.id === payload.productId);
+    if (!target) return;
+
+    const result =
+      payload.mode === 'restock'
+        ? addStockBatch(target, payload.qty, payload.date, {
+            expiryDate: payload.expiryDate,
+            supplier: payload.supplier,
+            reason: payload.reason,
+          })
+        : payload.mode === 'sale'
+          ? applyFefoSale(target, payload.qty, payload.date, {
+              isClearance: payload.isClearance,
+              reason: payload.reason,
+              referenceDate,
+            })
+          : applyDamagedOrExpiredWriteOff(
+              target,
+              payload.qty,
+              payload.date,
+              payload.mode === 'expired_writeoff' ? 'EXPIRED_WRITEOFF' : 'DAMAGED',
+              payload.reason,
+            );
+
+    if (result.error) {
+      announce(result.error);
+      return;
+    }
+
+    setAppState((prev) => ({
+      ...prev,
+      products: prev.products.map((p) => (p.id === target.id ? result.product : p)),
+      movements: [...result.movements, ...prev.movements],
+    }));
+
+    if (payload.mode === 'restock') announce(`Received +${payload.qty} ${target.unit} of ${target.name}.`);
+    else if (payload.mode === 'sale') announce(`Recorded FEFO sale of ${payload.qty} ${target.unit}.`);
+    else if (payload.mode === 'expired_writeoff') announce(`Quarantined ${payload.qty} expired ${target.unit}.`);
+    else announce(`Logged ${payload.qty} damaged ${target.unit}.`);
+  };
+
+  const handleImportProducts = (imported: Product[]) => {
+    setAppState((prev) => ({
+      ...prev,
+      products: [...imported, ...prev.products],
+    }));
+    announce(`Imported ${imported.length} products from CSV.`);
+  };
+
+  const handleExportJsonBackup = () => {
+    const json = exportStateBackupJson(appState);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `vyapnexa-backup-${referenceDate}.json`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    URL.revokeObjectURL(url);
+    announce('Downloaded validated JSON store backup.');
+  };
+
+  const handleRestoreJsonBackup = (jsonText: string) => {
+    const parsed = parseAndValidateBackupJson(jsonText);
+    if (!parsed.valid || !parsed.state) {
+      announce(parsed.error ?? 'Invalid backup file.');
+      return;
+    }
+    setAppState(parsed.state);
+    setCustomDiscounts({});
+    setPromoInitialIds([]);
+    announce(`Restored backup with ${parsed.state.products.length} products.`);
+  };
+
+  const handlePromoteProduct = (productId: string) => {
+    setPromoInitialIds([productId]);
+    setActiveTab('promo');
+  };
+
+  const handleSendMultipleToPromo = (productIds: string[]) => {
+    setPromoInitialIds(productIds);
+    setActiveTab('promo');
+  };
+
+  const handleSaveCampaign = (campaign: CampaignRecord) => {
+    setAppState((prev) => ({
+      ...prev,
+      campaigns: [campaign, ...prev.campaigns],
+    }));
+  };
+
+  const handleResetDemo = () => {
+    setAppState(createInitialDemoState(getTodayISO()));
+    setCustomDiscounts({});
+    setPromoInitialIds([]);
+    setResetConfirmOpen(false);
+    announce('Reset store inventory to fresh demo data.');
+  };
+
+  return (
+    <AppShell
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+      settings={appState.settings}
+      hasDemoItems={hasDemoItems}
+      urgentCount={urgentCount}
+      onOpenSettings={() => setSettingsOpen(true)}
+      onRequestResetDemo={() => setResetConfirmOpen(true)}
+    >
+      <div role="status" aria-live="polite" className="sr-only">
+        {announcement}
+      </div>
+
+      {toast && (
+        <div className="no-print fixed bottom-4 right-4 z-40 max-w-sm rounded-xl border border-emerald-800/20 bg-emerald-950 px-4 py-2.5 text-xs font-medium text-white shadow-lg">
+          {toast}
+        </div>
+      )}
+
+      {!appState.onboardingDismissed && activeTab === 'dashboard' && (
+        <OnboardingTour
+          onDismiss={() =>
+            setAppState((prev) => ({ ...prev, onboardingDismissed: true }))
+          }
+          onNavigate={setActiveTab}
+        />
+      )}
+
+      {activeTab === 'dashboard' && (
+        <DashboardView
+          products={appState.products}
+          triageMap={triageMap}
+          metrics={metrics}
+          healthBreakdown={healthBreakdown}
+          settings={appState.settings}
+          onNavigate={setActiveTab}
+          onPromoteProduct={handlePromoteProduct}
+          onRestockProduct={(product) =>
+            setQuickModal({ open: true, mode: 'restock', product })
+          }
+          onQuarantineProduct={(product) =>
+            setQuickModal({ open: true, mode: 'expired_writeoff', product })
+          }
+        />
+      )}
+
+      {activeTab === 'inventory' && (
+        <InventoryView
+          products={appState.products}
+          movements={appState.movements}
+          triageMap={triageMap}
+          settings={appState.settings}
+          onAddProduct={handleAddProduct}
+          onEditProduct={handleEditProduct}
+          onDeleteProduct={handleDeleteProduct}
+          onStockAction={handleStockAction}
+          onImportProducts={handleImportProducts}
+          onExportJsonBackup={handleExportJsonBackup}
+          onRestoreJsonBackup={handleRestoreJsonBackup}
+          onAnnounce={announce}
+        />
+      )}
+
+      {activeTab === 'clearance' && (
+        <ClearanceView
+          products={appState.products}
+          triageMap={triageMap}
+          settings={appState.settings}
+          customDiscounts={customDiscounts}
+          onChangeDiscount={(id, pct) =>
+            setCustomDiscounts((prev) => ({ ...prev, [id]: pct }))
+          }
+          onToggleBelowCostOverride={(allowed) =>
+            setAppState((prev) => ({
+              ...prev,
+              settings: { ...prev.settings, allowBelowCostOverride: allowed },
+            }))
+          }
+          onSendToPromo={handleSendMultipleToPromo}
+        />
+      )}
+
+      {activeTab === 'promo' && (
+        <PromoAssistantView
+          products={appState.products}
+          triageMap={triageMap}
+          settings={appState.settings}
+          customDiscounts={customDiscounts}
+          initialSelectedIds={promoInitialIds}
+          campaigns={appState.campaigns}
+          onSaveCampaign={handleSaveCampaign}
+          onAnnounce={announce}
+        />
+      )}
+
+      {activeTab === 'analytics' && (
+        <AnalyticsView
+          products={appState.products}
+          triageMap={triageMap}
+          metrics={metrics}
+          healthBreakdown={healthBreakdown}
+          categoryDistribution={categoryDistribution}
+          salesTrend={salesTrend}
+          settings={appState.settings}
+        />
+      )}
+
+      <SettingsModal
+        open={settingsOpen}
+        settings={appState.settings}
+        thresholds={appState.thresholds}
+        onClose={() => setSettingsOpen(false)}
+        onSave={(settings, thresholds) => {
+          setAppState((prev) => ({ ...prev, settings, thresholds }));
+          announce('Saved store and triage settings.');
+        }}
+      />
+
+      <StockActionModal
+        open={quickModal.open}
+        mode={quickModal.mode}
+        product={quickModal.product}
+        settings={appState.settings}
+        suggestedRestockQty={
+          quickModal.product
+            ? triageMap.get(quickModal.product.id)?.reorder.recommendedQty ?? 5
+            : 5
+        }
+        sellableQty={
+          quickModal.product
+            ? triageMap.get(quickModal.product.id)?.sellableQuantity ?? 0
+            : 0
+        }
+        expiredQty={
+          quickModal.product
+            ? triageMap.get(quickModal.product.id)?.expiredQuantity ?? 0
+            : 0
+        }
+        onClose={() => setQuickModal({ open: false, mode: 'restock', product: null })}
+        onConfirm={(payload) => {
+          handleStockAction(payload);
+          setQuickModal({ open: false, mode: 'restock', product: null });
+        }}
+      />
+
+      <ConfirmDialog
+        open={resetConfirmOpen}
+        title="Reset Demo Inventory?"
+        description="This will replace your current inventory, movement log, and campaign history with the original 20-item demo dataset. Any custom edits will be lost."
+        confirmLabel="Reset Demo Data"
+        onCancel={() => setResetConfirmOpen(false)}
+        onConfirm={handleResetDemo}
+      />
+    </AppShell>
+  );
+}
+
+export default App;

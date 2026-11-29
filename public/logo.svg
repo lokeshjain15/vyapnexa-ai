@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 48 48" fill="none" role="img" aria-label="VyapNexa AI logo">
+  <!-- Background rounded square -->
+  <rect width="48" height="48" rx="12" fill="#065f46"/>
+  <!-- Letter V -->
+  <path d="M10 12 L24 36 L38 12" stroke="#6ee7b7" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Upward trend bars (bottom-right corner, small) -->
+  <rect x="28" y="30" width="3" height="8" rx="1" fill="#34d399" opacity="0.9"/>
+  <rect x="33" y="26" width="3" height="12" rx="1" fill="#34d399" opacity="0.9"/>
+  <rect x="38" y="22" width="3" height="16" rx="1" fill="#a7f3d0" opacity="0.95"/>
+  <!-- Small upward arrow tip on the last bar -->
+  <path d="M39.5 20 L39.5 23" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round"/>
+  <path d="M38.2 21.3 L39.5 20 L40.8 21.3" stroke="#a7f3d0" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+</svg>

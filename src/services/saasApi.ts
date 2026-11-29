@@ -44,7 +44,7 @@ export const saasApi = {
     });
   },
   completeOnboarding(payload: Record<string, unknown>) {
-    return authFetch<{ profile: UserProfile; store: BusinessStore }>('/api/auth', {
+    return authFetch<{ profile: UserProfile; store: BusinessStore; storeId?: string; alreadyOnboarded?: boolean }>('/api/auth', {
       method: 'POST',
       body: JSON.stringify(payload),
     });

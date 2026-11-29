@@ -205,6 +205,26 @@ describe('Multi-Tenant SaaS Authentication, Authorization & Business Workflows (
       expect(sessRes.statusCode).toBe(200);
       expect((sessRes.body.profile as { onboardingCompleted: boolean }).onboardingCompleted).toBe(true);
       expect((sessRes.body.stores as Array<{ storeId: string }>).length).toBe(1);
+      expect(await db.collection('stores').countDocuments({ ownerUid: USER_A.uid })).toBe(1);
+
+      // 1d. Self-heal: if user flag is stale (onboardingCompleted: false) while store exists,
+      // GET /api/auth heals the user document and returns onboardingCompleted: true
+      await db.collection('users').updateOne(
+        { _id: USER_A.uid as never },
+        { $set: { onboardingCompleted: false, activeStoreId: null } },
+      );
+      const healedSess = createMockRes();
+      await handleAuthRoute(
+        createMockReq({ method: 'GET', token: 'hdr.userA.sig' }),
+        healedSess.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(healedSess.statusCode).toBe(200);
+      expect((healedSess.body.profile as { onboardingCompleted: boolean }).onboardingCompleted).toBe(true);
+      expect((healedSess.body.profile as { activeStoreId: string }).activeStoreId).toBe(storeA);
+      const persistedUser = await db.collection('users').findOne({ _id: USER_A.uid as never });
+      expect(persistedUser?.onboardingCompleted).toBe(true);
+      expect(persistedUser?.activeStoreId).toBe(storeA);
 
       // 2. Cross-user isolation: User B cannot read User A's business, products, or orders
       const crossBiz = createMockRes();

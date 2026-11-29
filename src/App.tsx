@@ -124,7 +124,8 @@ export function App() {
     setToast(msg);
   }, []);
 
-  // Hydrate authenticated merchant session from MongoDB
+  // Hydrate authenticated merchant session from MongoDB.
+  // force=true bypasses the duplicate-call guard and refreshes the Firebase ID token.
   const hydrateAuthenticatedSession = useCallback(async (user: User, force = false) => {
     if (!user.emailVerified) {
       setSessionLoading(false);
@@ -134,6 +135,7 @@ export function App() {
       return;
     }
 
+    // Prevent concurrent duplicate hydrations for the same uid
     if (!force && hydratingUidRef.current === user.uid) {
       return;
     }
@@ -143,12 +145,19 @@ export function App() {
     setSyncStatus('syncing');
 
     try {
+      // After onboarding (force=true), invalidate the cached token so the server
+      // receives a fresh token that reflects the latest Firebase Auth state.
+      if (force) {
+        await user.getIdToken(true).catch(() => {/* ignore token refresh failures */});
+      }
+
       const session = await saasApi.getSession();
       setUserProfile(session.profile);
 
       if (!session.profile.onboardingCompleted || session.stores.length === 0) {
+        // Profile exists but no store yet — show onboarding wizard
         setViewMode('onboarding');
-        setSyncStatus('synced');
+        setSyncStatus('local');
         return;
       }
 
@@ -981,7 +990,12 @@ export function App() {
           setViewMode('app');
         }}
         onAuthenticated={() => {
-          if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser);
+          // firebaseUser state may not be updated yet when this callback fires.
+          // Use firebaseUser if available; the auth-state listener will also fire
+          // and will trigger hydrateAuthenticatedSession independently.
+          if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser, true);
+          // If firebaseUser is null in state (race), the auth-state listener will
+          // fire shortly and call hydrateAuthenticatedSession on its own.
         }}
         onLogout={() => void handleLogout()}
       />
@@ -992,8 +1006,21 @@ export function App() {
     return (
       <OnboardingWizard
         profile={userProfile}
-        onCompleted={() => {
+        onCompleted={(confirmedProfile, confirmedStoreId) => {
+          // Apply the confirmed profile immediately so we don't re-enter onboarding
+          // even if the subsequent full hydration fails transiently.
+          if (confirmedProfile) {
+            setUserProfile(confirmedProfile);
+          }
+          // Now force-refresh the full session from MongoDB (gets store data).
+          // force=true ensures the Firebase ID token is refreshed and the ref guard is bypassed.
           if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser, true);
+          else {
+            // firebaseUser is null in state (race) — navigate to loading; auth listener will fire
+            setViewMode('landing');
+          }
+          // Log the confirmed storeId for diagnostics (not shown in UI)
+          if (confirmedStoreId) console.debug('[VyapNexa] Onboarding confirmed storeId:', confirmedStoreId);
         }}
         onExploreDemo={() => {
           setIsDemoMode(true);

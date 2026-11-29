@@ -11,7 +11,7 @@ import { saasApi } from '../../services/saasApi';
 
 interface OnboardingWizardProps {
   profile: UserProfile;
-  onCompleted: () => void;
+  onCompleted: (profile: UserProfile, storeId: string) => void;
   onExploreDemo: () => void;
 }
 
@@ -52,7 +52,7 @@ export function OnboardingWizard({
     setError(null);
     setSubmitting(true);
     try {
-      await saasApi.completeOnboarding({
+      const result = await saasApi.completeOnboarding({
         fullName,
         phoneNumber,
         preferredLanguage,
@@ -73,9 +73,12 @@ export function OnboardingWizard({
         minStockThreshold,
         preferredPromoLanguage,
       });
-      onCompleted();
+      // Pass back the confirmed profile and storeId so the parent can skip a second GET roundtrip
+      const confirmedProfile = result.profile ?? profile;
+      const confirmedStoreId = result.store?.storeId ?? result.storeId ?? '';
+      onCompleted(confirmedProfile, confirmedStoreId);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Could not complete setup.');
+      setError(err instanceof Error ? err.message : 'Could not complete setup. Please retry.');
     } finally {
       setSubmitting(false);
     }

@@ -83,7 +83,9 @@ export async function handleAuthRoute(
       .project({ tokenHash: 0 })
       .toArray();
 
-    // If a store already exists for this ownerUid, ensure onboardingCompleted is synced
+    // If a store already exists for this ownerUid, ensure onboardingCompleted is synced.
+    // This self-heal handles cases where the user document was updated but the flag wasn't
+    // persisted (e.g. a previous failed onboarding transaction).
     if (stores.length > 0 && (!profile.onboardingCompleted || !profile.activeStoreId)) {
       const primaryStoreId = String(stores[0]!.storeId ?? stores[0]!._id);
       await usersCol.updateOne(
@@ -100,9 +102,12 @@ export async function handleAuthRoute(
       profile.activeStoreId = primaryStoreId;
     }
 
+    // Strip _id from stores before sending to client
+    const sanitizedStores = stores.map(({ _id: _ignored, ...rest }) => rest);
+
     res.status(200).json({
       profile: { ...profile, _id: undefined },
-      stores,
+      stores: sanitizedStores,
     });
     return;
   }
@@ -236,6 +241,7 @@ export async function handleAuthRoute(
       res.status(200).json({
         profile: updatedProfile ? { ...updatedProfile, _id: undefined } : null,
         store: { ...existingStore, _id: undefined },
+        storeId: existingStoreId,
         alreadyOnboarded: true,
       });
       return;
@@ -317,6 +323,7 @@ export async function handleAuthRoute(
     res.status(201).json({
       profile: updatedProfile ? { ...updatedProfile, _id: undefined } : null,
       store: { ...newStore, _id: undefined },
+      storeId: storeId,
     });
     return;
   }

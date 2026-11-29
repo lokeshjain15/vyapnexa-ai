@@ -2,7 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { Db } from 'mongodb';
 import { z } from 'zod';
 import { updateBusinessSchema } from '../src/domain/saasTypes.js';
-import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware.js';
+import { authenticateSaasRequest, getQueryParam, requireStoreOwnership } from '../server/authMiddleware.js';
 import { writeAuditLog } from '../server/db.js';
 import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
@@ -29,7 +29,7 @@ export async function handleBusinessRoute(
   if (!ctx) return;
 
   const { user, db } = ctx;
-  const rawStoreId = Array.isArray(req.query.storeId) ? req.query.storeId[0] : req.query.storeId;
+  const rawStoreId = getQueryParam(req, 'storeId');
   if (!rawStoreId) {
     res.status(400).json({ error: 'storeId query parameter is required.' });
     return;

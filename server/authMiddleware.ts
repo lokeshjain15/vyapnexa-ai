@@ -23,6 +23,16 @@ export interface AuthOptions {
   db?: Db;
 }
 
+/**
+ * Extracts a single string query parameter from a Vercel request,
+ * normalizing array values (Vercel parses repeated keys as arrays).
+ */
+export function getQueryParam(req: VercelRequest, key: string): string | undefined {
+  const val = req.query[key];
+  if (Array.isArray(val)) return val[0];
+  return val;
+}
+
 export function getClientIp(req: VercelRequest): string {
   const forwarded = req.headers['x-forwarded-for'];
   if (Array.isArray(forwarded) && forwarded[0]) return forwarded[0];

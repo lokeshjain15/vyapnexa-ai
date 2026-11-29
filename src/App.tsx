@@ -124,6 +124,36 @@ export function App() {
     setToast(msg);
   }, []);
 
+  /**
+   * Shared helper for all cloud mutation handlers.
+   * Enforces the guard-sync-try-catch pattern in one place, eliminating
+   * repetition across every inventory and commerce handler.
+   */
+  const cloudMutate = useCallback(
+    async <T,>(
+      fn: () => Promise<T>,
+      onSuccess: (result: T) => void,
+      successMsg: string,
+      errorMsg: string,
+    ): Promise<void> => {
+      if (!activeStore) {
+        announce('No active merchant store selected.');
+        return;
+      }
+      setSyncStatus('syncing');
+      try {
+        const result = await fn();
+        onSuccess(result);
+        setSyncStatus('synced');
+        if (successMsg) announce(successMsg);
+      } catch (err) {
+        setSyncStatus('error');
+        announce(err instanceof Error ? err.message : errorMsg);
+      }
+    },
+    [activeStore, announce],
+  );
+
   // Hydrate authenticated merchant session from MongoDB.
   // force=true bypasses the duplicate-call guard and refreshes the Firebase ID token.
   const hydrateAuthenticatedSession = useCallback(async (user: User, force = false) => {
@@ -412,24 +442,18 @@ export function App() {
       return;
     }
 
-    if (!activeStore) {
-      announce('No active merchant store selected.');
-      return;
-    }
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateInventory<{ product: Product; movement: AppStateV2['movements'][number] }>(
-        activeStore.storeId,
+    await cloudMutate(
+      () => saasApi.mutateInventory<{ product: Product; movement: AppStateV2['movements'][number] }>(
+        activeStore!.storeId,
         { action: 'create-product', product: values },
-      );
-      setCloudProducts((prev) => [res.product, ...prev]);
-      setCloudMovements((prev) => [res.movement, ...prev]);
-      setSyncStatus('synced');
-      announce(`Added ${values.name} to cloud inventory.`);
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : `Failed to add ${values.name}.`);
-    }
+      ),
+      (res) => {
+        setCloudProducts((prev) => [res.product, ...prev]);
+        setCloudMovements((prev) => [res.movement, ...prev]);
+      },
+      `Added ${values.name} to cloud inventory.`,
+      `Failed to add ${values.name}.`,
+    );
   };
 
   const handleEditProduct = async (productId: string, values: ProductFormValues) => {
@@ -463,24 +487,16 @@ export function App() {
       announce(`Updated ${values.name}.`);
       return;
     }
-    if (!activeStore) {
-      announce('No active merchant store selected.');
-      return;
-    }
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateInventory<{ product: Product }>(activeStore.storeId, {
+    await cloudMutate(
+      () => saasApi.mutateInventory<{ product: Product }>(activeStore!.storeId, {
         action: 'update-product',
         productId,
         product: values,
-      });
-      setCloudProducts((prev) => prev.map((p) => (p.id === productId ? res.product : p)));
-      setSyncStatus('synced');
-      announce(`Updated ${values.name}.`);
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : `Failed to update ${values.name}.`);
-    }
+      }),
+      (res) => setCloudProducts((prev) => prev.map((p) => (p.id === productId ? res.product : p))),
+      `Updated ${values.name}.`,
+      `Failed to update ${values.name}.`,
+    );
   };
 
   const handleDeleteProduct = async (productId: string) => {
@@ -493,23 +509,12 @@ export function App() {
       if (target) announce(`Deleted ${target.name} from inventory.`);
       return;
     }
-    if (!activeStore) {
-      announce('No active merchant store selected.');
-      return;
-    }
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateInventory(activeStore.storeId, {
-        action: 'delete-product',
-        productId,
-      });
-      setCloudProducts((prev) => prev.filter((p) => p.id !== productId));
-      setSyncStatus('synced');
-      if (target) announce(`Deleted ${target.name} from cloud inventory.`);
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to delete product.');
-    }
+    await cloudMutate(
+      () => saasApi.mutateInventory(activeStore!.storeId, { action: 'delete-product', productId }),
+      () => setCloudProducts((prev) => prev.filter((p) => p.id !== productId)),
+      target ? `Deleted ${target.name} from cloud inventory.` : 'Product deleted.',
+      'Failed to delete product.',
+    );
   };
 
   const handleStockAction = async (payload: StockActionPayload) => {
@@ -549,24 +554,18 @@ export function App() {
       return;
     }
 
-    if (!activeStore) {
-      announce('No active merchant store selected.');
-      return;
-    }
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateInventory<{
-        product: Product;
-        movements: AppStateV2['movements'];
-      }>(activeStore.storeId, { action: 'stock-action', ...payload });
-      setCloudProducts((prev) => prev.map((p) => (p.id === payload.productId ? res.product : p)));
-      setCloudMovements((prev) => [...res.movements, ...prev]);
-      setSyncStatus('synced');
-      announce('Stock mutation saved to MongoDB.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to save stock update.');
-    }
+    await cloudMutate(
+      () => saasApi.mutateInventory<{ product: Product; movements: AppStateV2['movements'] }>(
+        activeStore!.storeId,
+        { action: 'stock-action', ...payload },
+      ),
+      (res) => {
+        setCloudProducts((prev) => prev.map((p) => (p.id === payload.productId ? res.product : p)));
+        setCloudMovements((prev) => [...res.movements, ...prev]);
+      },
+      'Stock mutation saved to MongoDB.',
+      'Failed to save stock update.',
+    );
   };
 
   const handleImportProducts = async (imported: Product[]) => {
@@ -575,23 +574,15 @@ export function App() {
       announce(`Imported ${imported.length} products.`);
       return;
     }
-    if (!activeStore) {
-      announce('No active merchant store selected.');
-      return;
-    }
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateInventory<{ importedCount: number; products: Product[] }>(
-        activeStore.storeId,
+    await cloudMutate(
+      () => saasApi.mutateInventory<{ importedCount: number; products: Product[] }>(
+        activeStore!.storeId,
         { action: 'import-csv', products: imported },
-      );
-      setCloudProducts((prev) => [...res.products, ...prev]);
-      setSyncStatus('synced');
-      announce(`Imported ${res.importedCount} products to MongoDB.`);
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to import products.');
-    }
+      ),
+      (res) => setCloudProducts((prev) => [...res.products, ...prev]),
+      `Imported ${imported.length} products to MongoDB.`,
+      'Failed to import products.',
+    );
   };
 
   const handleSaveCampaign = async (campaign: CampaignRecord) => {
@@ -600,16 +591,12 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateInventory(activeStore.storeId, { action: 'save-campaign', campaign });
-      setCloudCampaigns((prev) => [campaign, ...prev]);
-      setSyncStatus('synced');
-      announce('Saved promotional campaign to MongoDB.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to save promotional campaign.');
-    }
+    await cloudMutate(
+      () => saasApi.mutateInventory(activeStore!.storeId, { action: 'save-campaign', campaign }),
+      () => setCloudCampaigns((prev) => [campaign, ...prev]),
+      'Saved promotional campaign to MongoDB.',
+      'Failed to save promotional campaign.',
+    );
   };
 
   // ── Commerce Handlers (Demo + MongoDB) ──────────────────────────
@@ -639,24 +626,20 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateCommerce<{ supplier: Supplier }>(activeStore.storeId, {
+    await cloudMutate(
+      () => saasApi.mutateCommerce<{ supplier: Supplier }>(activeStore!.storeId, {
         action: 'upsert-supplier',
         id: existingId,
         supplier: data,
-      });
-      setCloudSuppliers((prev) =>
+      }),
+      (res) => setCloudSuppliers((prev) =>
         existingId
           ? prev.map((s) => (s.id === existingId ? res.supplier : s))
           : [res.supplier, ...prev],
-      );
-      setSyncStatus('synced');
-      announce(existingId ? 'Supplier updated.' : 'Supplier added.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to save supplier.');
-    }
+      ),
+      existingId ? 'Supplier updated.' : 'Supplier added.',
+      'Failed to save supplier.',
+    );
   };
 
   const handleArchiveSupplier = async (id: string) => {
@@ -668,15 +651,12 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateCommerce(activeStore.storeId, { action: 'archive-supplier', id });
-      setCloudSuppliers((prev) => prev.filter((s) => s.id !== id));
-      setSyncStatus('synced');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to archive supplier.');
-    }
+    await cloudMutate(
+      () => saasApi.mutateCommerce(activeStore!.storeId, { action: 'archive-supplier', id }),
+      () => setCloudSuppliers((prev) => prev.filter((s) => s.id !== id)),
+      'Supplier archived.',
+      'Failed to archive supplier.',
+    );
   };
 
   const handleUpsertCustomer = async (
@@ -705,24 +685,20 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateCommerce<{ customer: Customer }>(activeStore.storeId, {
+    await cloudMutate(
+      () => saasApi.mutateCommerce<{ customer: Customer }>(activeStore!.storeId, {
         action: 'upsert-customer',
         id: existingId,
         customer: data,
-      });
-      setCloudCustomers((prev) =>
+      }),
+      (res) => setCloudCustomers((prev) =>
         existingId
           ? prev.map((c) => (c.id === existingId ? res.customer : c))
           : [res.customer, ...prev],
-      );
-      setSyncStatus('synced');
-      announce(existingId ? 'Customer updated.' : 'Customer added.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to save customer.');
-    }
+      ),
+      existingId ? 'Customer updated.' : 'Customer added.',
+      'Failed to save customer.',
+    );
   };
 
   const handleArchiveCustomer = async (id: string) => {
@@ -734,15 +710,12 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateCommerce(activeStore.storeId, { action: 'archive-customer', id });
-      setCloudCustomers((prev) => prev.filter((c) => c.id !== id));
-      setSyncStatus('synced');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to archive customer.');
-    }
+    await cloudMutate(
+      () => saasApi.mutateCommerce(activeStore!.storeId, { action: 'archive-customer', id }),
+      () => setCloudCustomers((prev) => prev.filter((c) => c.id !== id)),
+      'Customer archived.',
+      'Failed to archive customer.',
+    );
   };
 
   const handleCreatePo = async (payload: {
@@ -788,19 +761,18 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateCommerce<{ purchaseOrder: PurchaseOrder }>(activeStore.storeId, {
+    await cloudMutate(
+      () => saasApi.mutateCommerce<{ purchaseOrder: PurchaseOrder }>(activeStore!.storeId, {
         action: 'create-po',
         po: payload,
-      });
-      setCloudPurchaseOrders((prev) => [res.purchaseOrder, ...prev]);
-      setSyncStatus('synced');
-      announce(`Created ${res.purchaseOrder.poNumber}.`);
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to create purchase order.');
-    }
+      }),
+      (res) => {
+        setCloudPurchaseOrders((prev) => [res.purchaseOrder, ...prev]);
+        announce(`Created ${res.purchaseOrder.poNumber}.`);
+      },
+      '',
+      'Failed to create purchase order.',
+    );
   };
 
   const handleReceivePo = async (payload: {
@@ -862,9 +834,7 @@ export function App() {
       setSyncStatus('error');
       announce(err instanceof Error ? err.message : 'Failed to receive purchase order.');
     }
-  };
-
-  const handleUpdatePoStatus = async (poId: string, status: 'Ordered' | 'Cancelled') => {
+  };  const handleUpdatePoStatus = async (poId: string, status: 'Ordered' | 'Cancelled') => {
     if (isDemoMode) {
       setDemoCommerce((prev) => ({
         ...prev,
@@ -873,19 +843,16 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateCommerce<{ purchaseOrder: PurchaseOrder }>(activeStore.storeId, {
+    await cloudMutate(
+      () => saasApi.mutateCommerce<{ purchaseOrder: PurchaseOrder }>(activeStore!.storeId, {
         action: 'update-po-status',
         poId,
         status,
-      });
-      setCloudPurchaseOrders((prev) => prev.map((p) => (p.id === poId ? res.purchaseOrder : p)));
-      setSyncStatus('synced');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to update purchase order status.');
-    }
+      }),
+      (res) => setCloudPurchaseOrders((prev) => prev.map((p) => (p.id === poId ? res.purchaseOrder : p))),
+      `Purchase order status updated to ${status}.`,
+      'Failed to update purchase order status.',
+    );
   };
 
   const handleCreateSo = async (payload: {
@@ -1022,24 +989,20 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateCommerce<{ expense: ExpenseRecord }>(activeStore.storeId, {
+    await cloudMutate(
+      () => saasApi.mutateCommerce<{ expense: ExpenseRecord }>(activeStore!.storeId, {
         action: 'upsert-expense',
         id: existingId,
         expense: data,
-      });
-      setCloudExpenses((prev) =>
+      }),
+      (res) => setCloudExpenses((prev) =>
         existingId
           ? prev.map((e) => (e.id === existingId ? res.expense : e))
           : [res.expense, ...prev],
-      );
-      setSyncStatus('synced');
-      announce(existingId ? 'Expense updated.' : 'Expense recorded.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to save expense.');
-    }
+      ),
+      existingId ? 'Expense updated.' : 'Expense recorded.',
+      'Failed to save expense.',
+    );
   };
 
   const handleArchiveExpense = async (id: string) => {
@@ -1051,15 +1014,12 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateCommerce(activeStore.storeId, { action: 'archive-expense', id });
-      setCloudExpenses((prev) => prev.filter((e) => e.id !== id));
-      setSyncStatus('synced');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to archive expense.');
-    }
+    await cloudMutate(
+      () => saasApi.mutateCommerce(activeStore!.storeId, { action: 'archive-expense', id }),
+      () => setCloudExpenses((prev) => prev.filter((e) => e.id !== id)),
+      'Expense archived.',
+      'Failed to archive expense.',
+    );
   };
 
   // ── Route Views ──────────────────────────────────────────────────

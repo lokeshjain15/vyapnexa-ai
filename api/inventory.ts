@@ -9,7 +9,7 @@ import {
 import { getTodayISO } from '../src/domain/dateUtils.js';
 import type { Product } from '../src/domain/types.js';
 import { isoDateSchema, productFormSchema, productSchema } from '../src/domain/validation.js';
-import { authenticateSaasRequest, requireStoreOwnership } from '../server/authMiddleware.js';
+import { authenticateSaasRequest, getQueryParam, requireStoreOwnership } from '../server/authMiddleware.js';
 import { writeAuditLog } from '../server/db.js';
 import type { TokenVerifier } from '../server/firebaseAdmin.js';
 
@@ -65,7 +65,7 @@ export async function handleInventoryRoute(
   if (!ctx) return;
 
   const { user, db } = ctx;
-  const rawStoreId = Array.isArray(req.query.storeId) ? req.query.storeId[0] : req.query.storeId;
+  const rawStoreId = getQueryParam(req, 'storeId');
   if (!rawStoreId) {
     res.status(400).json({ error: 'storeId query parameter is required.' });
     return;

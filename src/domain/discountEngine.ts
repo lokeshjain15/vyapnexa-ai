@@ -17,6 +17,11 @@ function round1(n: number): number {
   return Math.round(n * 10) / 10;
 }
 
+/**
+ * Returns the suggested clearance discount percentage for a product based on
+ * its triage flags (NEAR_EXPIRY, DEAD_STOCK, EXCESS_STOCK).
+ * Returns 0 when there is no sellable stock or no applicable flag.
+ */
 export function getSuggestedDiscountPct(triage: TriageResult): number {
   if (triage.sellableQuantity <= 0) return 0;
 
@@ -37,6 +42,11 @@ export function getSuggestedDiscountPct(triage: TriageResult): number {
   return pct;
 }
 
+/**
+ * Calculates the maximum safe discount percentage that keeps the selling price
+ * above cost price (or above a minimum margin floor when minMarginPct > 0).
+ * Returns 0 when selling price is at or below cost.
+ */
 export function calculateMaxSafeDiscountPct(
   sellingPrice: number,
   costPrice: number,

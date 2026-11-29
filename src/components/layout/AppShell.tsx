@@ -162,7 +162,7 @@ export function AppShell({
           {/* Right actions */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
             <span
-              className={`hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium lg:inline-flex ${
+              className={`hidden items-center gap-1.5 rounded-lg px-2 py-1 text-[11px] font-medium sm:inline-flex ${
                 syncStatus === 'synced'
                   ? 'bg-emerald-700/60 text-emerald-100'
                   : syncStatus === 'syncing'
@@ -186,7 +186,7 @@ export function AppShell({
               ) : (
                 <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
               )}
-              <span>
+              <span className="hidden lg:inline">
                 {syncStatus === 'synced'
                   ? 'MongoDB Synced'
                   : syncStatus === 'syncing'
@@ -264,7 +264,7 @@ export function AppShell({
       {/* ── Mobile Bottom Nav ── */}
       <nav
         aria-label="Bottom navigation"
-        className="no-print fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200 bg-white md:hidden"
+        className="no-print fixed bottom-0 left-0 right-0 z-20 border-t border-slate-200/90 bg-white/95 shadow-[0_-2px_10px_rgba(15,23,42,0.06)] backdrop-blur-md md:hidden"
         style={{ paddingBottom: 'env(safe-area-inset-bottom)' }}
       >
         <div className="flex">
@@ -276,9 +276,15 @@ export function AppShell({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleSelectTab(id)}
-                className={`flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${isActive ? 'text-emerald-800' : 'text-slate-500 hover:text-emerald-700'
+                className={`relative flex min-h-[52px] flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${isActive ? 'font-semibold text-emerald-800' : 'text-slate-500 hover:text-emerald-700'
                   }`}
               >
+                {isActive && (
+                  <span
+                    className="absolute top-0 h-0.5 w-8 rounded-full bg-emerald-800"
+                    aria-hidden="true"
+                  />
+                )}
                 <Icon
                   className={`h-5 w-5 ${isActive ? 'text-emerald-800' : 'text-slate-400'}`}
                   aria-hidden="true"

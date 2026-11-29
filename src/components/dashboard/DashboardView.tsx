@@ -111,74 +111,82 @@ export function DashboardView({
 
       {/* KPI Grid */}
       <section aria-label="Key inventory metrics" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-        <article className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs sm:p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
+        <article className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
               Total Stock Value
             </span>
-            <Boxes className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <Boxes className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-          <p className="mt-2 text-lg font-bold text-slate-900 sm:text-2xl">
+          <p className="mt-2 text-lg font-bold tabular-nums text-slate-900 sm:text-2xl">
             {c}{metrics.totalCostValue.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+          <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
             {metrics.totalProducts} SKUs · {metrics.totalUnits} units
           </p>
-          <p className="text-[10px] text-slate-500 sm:text-xs">
+          <p className="text-[11px] tabular-nums text-slate-500 sm:text-xs">
             Retail {c}{metrics.totalRetailValue.toLocaleString('en-IN')}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-amber-200 bg-white p-3 shadow-xs sm:p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-amber-800 sm:text-xs">
+        <article className="min-w-0 rounded-2xl border border-amber-200 bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-amber-800 sm:text-xs">
               Capital at Risk
             </span>
-            <IndianRupee className="h-4 w-4 text-amber-700" aria-hidden="true" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-amber-50 text-amber-700">
+              <IndianRupee className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-          <p className="mt-2 text-lg font-bold text-amber-950 sm:text-2xl">
+          <p className="mt-2 text-lg font-bold tabular-nums text-amber-950 sm:text-2xl">
             {c}{metrics.valueAtRisk.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+          <p className="mt-1 text-[11px] tabular-nums text-slate-600 sm:text-xs">
             Near-exp {c}{metrics.nearExpiryStockValue.toLocaleString('en-IN')}
           </p>
-          <p className="text-[10px] text-slate-500 sm:text-xs">
+          <p className="text-[11px] tabular-nums text-slate-500 sm:text-xs">
             Dead {c}{metrics.deadStockValue.toLocaleString('en-IN')}
           </p>
         </article>
 
-        <article className="rounded-2xl border border-rose-200 bg-white p-3 shadow-xs sm:p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-rose-800 sm:text-xs">
+        <article className="min-w-0 rounded-2xl border border-rose-200 bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-rose-800 sm:text-xs">
               Expiry &amp; Stockouts
             </span>
-            <Clock className="h-4 w-4 text-rose-700" aria-hidden="true" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-rose-50 text-rose-700">
+              <Clock className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-          <p className="mt-2 text-lg font-bold text-rose-950 sm:text-2xl">
+          <p className="mt-2 text-lg font-bold tabular-nums text-rose-950 sm:text-2xl">
             {metrics.nearExpiryCount} Near · {metrics.expiredCount} Exp
           </p>
-          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+          <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
             {metrics.outOfStockCount} out-of-stock
           </p>
-          <p className="text-[10px] text-slate-500 sm:text-xs">
+          <p className="text-[11px] text-slate-500 sm:text-xs">
             {metrics.lowStockCount} low-stock
           </p>
         </article>
 
-        <article className="rounded-2xl border border-emerald-200 bg-white p-3 shadow-xs sm:p-4">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] font-semibold uppercase tracking-wide text-emerald-800 sm:text-xs">
+        <article className="min-w-0 rounded-2xl border border-emerald-200 bg-white p-3.5 shadow-xs transition-shadow hover:shadow-sm sm:p-4">
+          <div className="flex items-center justify-between gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-emerald-800 sm:text-xs">
               Recovery vs Realized
             </span>
-            <TrendingDown className="h-4 w-4 text-emerald-700" aria-hidden="true" />
+            <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700">
+              <TrendingDown className="h-4 w-4" aria-hidden="true" />
+            </span>
           </div>
-          <p className="mt-2 text-lg font-bold text-emerald-950 sm:text-2xl">
+          <p className="mt-2 text-lg font-bold tabular-nums text-emerald-950 sm:text-2xl">
             {c}{metrics.potentialClearanceRecovery.toLocaleString('en-IN')}
           </p>
-          <p className="mt-1 text-[10px] text-slate-600 sm:text-xs">
+          <p className="mt-1 text-[11px] text-slate-600 sm:text-xs">
             Est. clearance recovery
           </p>
-          <p className="text-[10px] text-slate-500 sm:text-xs">
+          <p className="text-[11px] tabular-nums text-slate-500 sm:text-xs">
             Recorded sales {c}{metrics.actualRecordedSalesRevenue.toLocaleString('en-IN')}
           </p>
         </article>
@@ -188,7 +196,7 @@ export function DashboardView({
       <div className="grid gap-4 sm:gap-6 lg:grid-cols-12">
         <section
           aria-labelledby="health-heading"
-          className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-5"
+          className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 lg:col-span-5"
         >
           <div className="flex items-center justify-between">
             <h2 id="health-heading" className="text-base font-semibold text-emerald-950">
@@ -290,7 +298,7 @@ export function DashboardView({
 
         <section
           aria-labelledby="actions-heading"
-          className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs lg:col-span-7"
+          className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5 lg:col-span-7"
         >
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
@@ -310,8 +318,26 @@ export function DashboardView({
             </button>
           </div>
 
-          {prioritizedActions.length === 0 ? (
-            <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 p-8 text-center">
+          {products.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-300 bg-emerald-50/40 p-6 text-center sm:p-8">
+              <Boxes className="h-8 w-8 text-emerald-700" aria-hidden="true" />
+              <p className="mt-2 text-sm font-semibold text-emerald-950">
+                Your store inventory is empty
+              </p>
+              <p className="mt-1 max-w-md text-xs text-slate-600">
+                Add your first product or import a CSV file to unlock real-time expiry alerts, reorder points, and hyperlocal promos.
+              </p>
+              <button
+                type="button"
+                onClick={() => onNavigate('inventory')}
+                className="mt-4 inline-flex items-center gap-1.5 rounded-xl bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+              >
+                Add or Import Inventory
+                <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          ) : prioritizedActions.length === 0 ? (
+            <div className="mt-6 flex flex-col items-center justify-center rounded-xl border border-dashed border-emerald-200 bg-emerald-50/50 p-6 text-center sm:p-8">
               <PackageCheck className="h-8 w-8 text-emerald-700" aria-hidden="true" />
               <p className="mt-2 text-sm font-semibold text-emerald-950">
                 All products are currently healthy!
@@ -343,7 +369,7 @@ export function DashboardView({
                     </p>
                   </div>
 
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="flex flex-wrap shrink-0 items-center gap-2">
                     {triage.expiredQuantity > 0 && (
                       <button
                         type="button"

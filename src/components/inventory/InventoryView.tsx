@@ -343,6 +343,13 @@ export function InventoryView({
       </section>
 
       {/* Mobile Cards (< lg) or Desktop Table (>= lg) */}
+      <div className="flex items-center justify-between text-xs text-slate-500">
+        <span>
+          Showing <strong className="text-slate-800">{filtered.length}</strong> of{' '}
+          <strong className="text-slate-800">{products.length}</strong> products
+        </span>
+      </div>
+
       {filtered.length === 0 ? (
         <div className="rounded-2xl border border-slate-200/90 bg-white px-4 py-10 text-center text-sm text-slate-600">
           No matching products found. Adjust your filters or add a new product.
@@ -402,6 +409,18 @@ export function InventoryView({
                       >
                         <Edit3 className="h-4 w-4" aria-hidden="true" />
                       </button>
+                      {triage.expiredQuantity === 0 && (
+                        <button
+                          type="button"
+                          disabled={product.quantity <= 0}
+                          onClick={() => setStockModal({ open: true, mode: 'damaged', product })}
+                          aria-label={`Log damaged stock for ${product.name}`}
+                          title="Log Damaged Stock"
+                          className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-amber-50 hover:text-amber-800 disabled:opacity-40"
+                        >
+                          <AlertTriangle className="h-4 w-4" aria-hidden="true" />
+                        </button>
+                      )}
                       <button
                         type="button"
                         onClick={() => setDeleteTarget(product)}
@@ -641,7 +660,7 @@ export function InventoryView({
       {/* Inventory Movement History */}
       <section
         aria-labelledby="movements-heading"
-        className="rounded-2xl border border-slate-200/90 bg-white p-5 shadow-xs"
+        className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs sm:p-5"
       >
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">

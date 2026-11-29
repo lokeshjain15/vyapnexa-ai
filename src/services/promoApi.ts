@@ -5,7 +5,7 @@ import {
   type GeneratePromoResponse,
 } from '../shared/promoSchema';
 
-const CLIENT_TIMEOUT_MS = 14_000;
+const CLIENT_TIMEOUT_MS = 24_000;
 
 /**
  * Generates deterministic, verified template copy in English, Hindi, Hinglish, Marathi, or Gujarati

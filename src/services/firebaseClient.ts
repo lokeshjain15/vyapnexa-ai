@@ -79,6 +79,8 @@ export function mapFirebaseAuthError(err: unknown): string {
       return 'For security, please sign in again before performing this action.';
     case 'auth/network-request-failed':
       return 'Network error. Please check your internet connection.';
+    case 'auth/unauthorized-domain':
+      return 'This domain is not authorized for Google Sign-In. Please use the official production URL (https://vyapnexa-ai.vercel.app).';
     default:
       return err instanceof Error ? err.message : 'Authentication failed. Please try again.';
   }

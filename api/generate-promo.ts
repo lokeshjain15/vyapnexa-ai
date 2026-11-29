@@ -1,6 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
-import { MongoClient, type Db } from 'mongodb';
-import { applyConfiguredMongoDns } from '../server/db.js';
+import { getMongoDb } from '../server/db.js';
 import {
   generatedPromoContentSchema,
   generatePromoRequestSchema,
@@ -11,7 +10,8 @@ import {
 import { checkRateLimit, RATE_LIMITS } from './store.js';
 
 const MAX_BODY_BYTES = 24 * 1024;
-const GEMINI_TIMEOUT_MS = 12_000;
+const GEMINI_TIMEOUT_MS = 18_000;
+const RATE_LIMIT_TIMEOUT_MS = 1_200;
 const DEFAULT_GEMINI_MODEL = 'gemini-3.1-flash-lite';
 
 const FORBIDDEN_MEDICAL_CLAIMS_RE =
@@ -249,30 +249,28 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
     return;
   }
 
-  // Rate limit (MongoDB-backed when available)
-  const mongoUri = process.env.MONGODB_URI;
-  if (mongoUri) {
+  // Best-effort rate limit using pooled connection with a strict 1.2s cap so DB cold starts never stall Gemini
+  if (process.env.MONGODB_URI) {
     try {
-      applyConfiguredMongoDns();
-      const client = new MongoClient(mongoUri, {
-        serverSelectionTimeoutMS: 3_000,
-        connectTimeoutMS: 3_000,
-      });
-      await client.connect();
-      const db: Db = client.db(process.env.MONGODB_DB || 'vyapnexa');
       const clientIp =
         (Array.isArray(req.headers['x-forwarded-for'])
           ? req.headers['x-forwarded-for'][0]
           : req.headers['x-forwarded-for']?.split(',')[0]?.trim()) ??
         req.socket?.remoteAddress ??
         'unknown';
-      const rl = await checkRateLimit(
-        db,
-        `promo:${clientIp}`,
-        RATE_LIMITS['promo-generate'].limit,
-        RATE_LIMITS['promo-generate'].windowMs,
-      );
-      if (!rl.allowed) {
+      const rl = await Promise.race([
+        (async () => {
+          const db = await getMongoDb();
+          return checkRateLimit(
+            db,
+            `promo:${clientIp}`,
+            RATE_LIMITS['promo-generate'].limit,
+            RATE_LIMITS['promo-generate'].windowMs,
+          );
+        })(),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), RATE_LIMIT_TIMEOUT_MS)),
+      ]);
+      if (rl && !rl.allowed) {
         res.setHeader('Retry-After', String(rl.retryAfterSec ?? 60));
         res.status(429).json({
           error: 'Too many promo generation requests. Please wait.',

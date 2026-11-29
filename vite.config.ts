@@ -4,6 +4,10 @@ import tailwindcss from '@tailwindcss/vite';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { handlePromoGeneration } from './api/generate-promo';
+import { handleAuthRoute } from './api/auth';
+import { handleBusinessRoute } from './api/business';
+import { handleCommerceRoute } from './api/commerce';
+import { handleInventoryRoute } from './api/inventory';
 import {
   extractBearerToken,
   handleStoreCreate,
@@ -163,6 +167,90 @@ function localPromoApiPlugin(): Plugin {
         });
         req.on('error', () => next());
       });
+
+      const serverEnvKeys = [
+        'MONGODB_URI',
+        'MONGODB_DB',
+        'GEMINI_API_KEY',
+        'GEMINI_MODEL',
+        'FIREBASE_PROJECT_ID',
+        'FIREBASE_CLIENT_EMAIL',
+        'FIREBASE_PRIVATE_KEY',
+        'FIREBASE_SERVICE_ACCOUNT_JSON',
+      ];
+      for (const k of serverEnvKeys) {
+        const val = loadDevEnvKey(k);
+        if (val && !process.env[k]) process.env[k] = val;
+      }
+
+      const mountVercelRoute = (
+        route: string,
+        fn: (req: never, res: never) => Promise<void>,
+      ) => {
+        server.middlewares.use(route, (req, res) => {
+          const urlObj = new URL(req.url || '/', 'http://localhost');
+          const query: Record<string, string> = {};
+          urlObj.searchParams.forEach((v, k) => {
+            query[k] = v;
+          });
+
+          const chunks: string[] = [];
+          let total = 0;
+          req.setEncoding('utf8');
+          req.on('data', (chunk: string) => {
+            total += Buffer.byteLength(chunk, 'utf8');
+            if (total <= 2 * 1024 * 1024) chunks.push(chunk);
+          });
+          req.on('end', async () => {
+            if (total > 2 * 1024 * 1024) {
+              res.statusCode = 413;
+              res.setHeader('Content-Type', 'application/json');
+              res.end(JSON.stringify({ error: 'Request payload too large.' }));
+              return;
+            }
+            let body: unknown = {};
+            if (chunks.length > 0) {
+              try {
+                body = JSON.parse(chunks.join(''));
+              } catch {
+                res.statusCode = 400;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Invalid JSON request body.' }));
+                return;
+              }
+            }
+            const vercelReq = Object.assign(req, { query, body });
+            const vercelRes = {
+              statusCode: 200,
+              setHeader(k: string, v: string) {
+                res.setHeader(k, v);
+              },
+              status(code: number) {
+                res.statusCode = code;
+                return vercelRes;
+              },
+              json(payload: unknown) {
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify(payload));
+              },
+            };
+            try {
+              await fn(vercelReq as never, vercelRes as never);
+            } catch {
+              if (!res.writableEnded) {
+                res.statusCode = 500;
+                res.setHeader('Content-Type', 'application/json');
+                res.end(JSON.stringify({ error: 'Internal server error.' }));
+              }
+            }
+          });
+        });
+      };
+
+      mountVercelRoute('/api/auth', handleAuthRoute);
+      mountVercelRoute('/api/business', handleBusinessRoute);
+      mountVercelRoute('/api/inventory', handleInventoryRoute);
+      mountVercelRoute('/api/commerce', handleCommerceRoute);
     },
   };
 }

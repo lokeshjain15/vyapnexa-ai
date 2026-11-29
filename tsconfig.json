@@ -18,5 +18,5 @@
     "noUncheckedIndexedAccess": true,
     "exactOptionalPropertyTypes": false
   },
-  "include": ["src", "api", "vite.config.ts"]
+  "include": ["src", "api", "server", "vite.config.ts"]
 }

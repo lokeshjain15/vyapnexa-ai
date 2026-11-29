@@ -8,6 +8,9 @@ describe('VyapNexa AI End-to-End User Workflows', () => {
     const user = userEvent.setup();
     render(<App />);
 
+    // Public Landing Page -> Explore Live Demo without registration
+    await user.click(screen.getByRole('button', { name: /Explore Live Demo \(No Login Required\)/i }));
+
     expect(
       screen.getByRole('heading', { name: /Smart Inventory Dashboard/i }),
     ).toBeInTheDocument();
@@ -54,6 +57,7 @@ describe('VyapNexa AI End-to-End User Workflows', () => {
     );
 
     render(<App />);
+    await user.click(screen.getByRole('button', { name: /Explore Live Demo \(No Login Required\)/i }));
     const nav = screen.getByRole('navigation', { name: /Primary navigation/i });
     await user.click(within(nav).getByRole('button', { name: /Promo Assistant/i }));
 

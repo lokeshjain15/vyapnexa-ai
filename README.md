@@ -41,9 +41,10 @@ flowchart LR
 
 ## 5. Technology Stack
 
-- **Frontend**: React 19, Vite, TypeScript (strict), Tailwind CSS v4, Lucide React, Zod
-- **Backend / Serverless**: Vercel Serverless Function (`api/generate-promo.ts`) calling Google Gemini REST API (`gemini-3.1-flash-lite`)
-- **Persistence**: Versioned browser LocalStorage (`shopsense_ai_state_v2`, with automatic `v1 -> v2` migration) + JSON backup/restore + CSV import/export
+- **Frontend**: React 19, Vite, TypeScript (strict), Tailwind CSS v4, Lucide React, Zod, Firebase Auth Client SDK (`firebase/auth`)
+- **Backend / Serverless**: 6 Vercel Serverless Functions (`api/auth.ts`, `api/business.ts`, `api/inventory.ts`, `api/commerce.ts`, `api/store.ts`, `api/generate-promo.ts`) backed by `firebase-admin` ID token verification + Google Gemini REST API (`gemini-3.1-flash-lite`)
+- **Database**: MongoDB (`vyapnexa` — multi-tenant collections: `users`, `stores`, `products`, `suppliers`, `customers`, `purchaseOrders`, `salesOrders`, `expenses`, `inventoryMovements`, `campaigns`, `auditLogs`, `rate_limits`)
+- **Public Demo Persistence**: Isolated browser LocalStorage (`shopsense_ai_state_v2`) + JSON backup/restore + CSV import/export
 - **Testing & Quality**: Vitest, React Testing Library, jsdom, ESLint
 
 > **Note on storage key:** The internal storage key `shopsense_ai_state_v2` is intentionally preserved from Phase 2 to avoid any user data migration risk. VyapNexa AI is the product brand; the internal storage identifier is a legacy implementation detail.
@@ -60,10 +61,18 @@ cp .env.example .env.local
 ```
 
 ### Environment Variables (`.env.local` — never commit real keys)
-- `GEMINI_API_KEY`: Server-side Google Gemini API key (never prefixed with `VITE_`). If omitted, the app seamlessly uses the verified template fallback.
-- `GEMINI_MODEL`: Optional model name (defaults to `gemini-3.1-flash-lite`).
 - `MONGODB_URI`: Server-side MongoDB connection string (`mongodb://localhost:27017` for local dev; **MongoDB Atlas `mongodb+srv://...` required for Vercel production**).
 - `MONGODB_DB`: Database name (defaults to `vyapnexa`).
+- `GEMINI_API_KEY`: Server-side Google Gemini API key (never prefixed with `VITE_`). If omitted, the app seamlessly uses the verified template fallback.
+- `GEMINI_MODEL`: Optional model name (defaults to `gemini-3.1-flash-lite`).
+- `VITE_FIREBASE_API_KEY`, `VITE_FIREBASE_AUTH_DOMAIN`, `VITE_FIREBASE_PROJECT_ID`, `VITE_FIREBASE_STORAGE_BUCKET`, `VITE_FIREBASE_MESSAGING_SENDER_ID`, `VITE_FIREBASE_APP_ID`: Public Firebase Web SDK client configuration.
+- `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY` (or `FIREBASE_SERVICE_ACCOUNT_JSON`): Server-side Firebase Admin credentials (never prefix with `VITE_`).
+
+### Firebase & MongoDB Atlas Setup (Production)
+1. **Firebase Project**: Create/select a project in Firebase Console -> Register a Web App -> copy public `VITE_FIREBASE_*` keys to `.env.local` and Vercel.
+2. **Authentication Providers**: Enable **Google** and **Email/Password** in Firebase Authentication -> Sign-in method. Add your localhost and Vercel domain under **Authorized domains**.
+3. **Firebase Admin**: In Project Settings -> Service Accounts -> Generate New Private Key -> set `FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, and `FIREBASE_PRIVATE_KEY` in `.env.local` and Vercel Environment Variables.
+4. **MongoDB Atlas**: Create an M0/dedicated cluster -> create a restricted database user with `readWrite` on `vyapnexa` -> allow Vercel network access -> set `MONGODB_URI` in Vercel Environment Variables.
 
 ### Run Locally
 ```bash

@@ -3,7 +3,7 @@ import type { AppStateV2 } from '../domain/types';
 
 const STORE_ID_KEY = 'vyapnexa_store_id';
 const DEFAULT_STORE_ID = 'default-store';
-const CLIENT_TIMEOUT_MS = 8_000;
+const CLIENT_TIMEOUT_MS = 10_000;
 
 export type SyncStatus = 'idle' | 'syncing' | 'synced' | 'local' | 'error';
 

@@ -167,14 +167,18 @@ export function AppShell({
                   ? 'bg-emerald-700/60 text-emerald-100'
                   : syncStatus === 'syncing'
                     ? 'bg-sky-600/40 text-sky-100'
-                    : 'bg-emerald-900/60 text-emerald-200/80'
+                    : syncStatus === 'error'
+                      ? 'bg-rose-600/50 text-rose-100'
+                      : 'bg-emerald-900/60 text-emerald-200/80'
               }`}
               title={
                 syncStatus === 'synced'
                   ? 'Synced with MongoDB'
                   : syncStatus === 'syncing'
                     ? 'Syncing with MongoDB...'
-                    : 'Using local browser cache'
+                    : syncStatus === 'error'
+                      ? 'MongoDB unreachable — check that MongoDB server is running'
+                      : 'Using local browser cache'
               }
             >
               {syncStatus === 'synced' || syncStatus === 'syncing' ? (
@@ -187,7 +191,9 @@ export function AppShell({
                   ? 'MongoDB Synced'
                   : syncStatus === 'syncing'
                     ? 'Syncing...'
-                    : 'Local Mode'}
+                    : syncStatus === 'error'
+                      ? 'MongoDB Offline'
+                      : 'Local Mode'}
               </span>
             </span>
             {urgentCount > 0 && (

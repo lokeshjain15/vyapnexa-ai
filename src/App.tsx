@@ -75,6 +75,10 @@ export function App() {
         setSyncStatus('local');
         return;
       }
+      if (res.error) {
+        setSyncStatus('error');
+        return;
+      }
       if (res.found && res.state) {
         skipNextRemoteSaveRef.current = true;
         setAppState(res.state);

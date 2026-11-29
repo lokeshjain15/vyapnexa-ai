@@ -1,6 +1,28 @@
+import dns from 'node:dns';
 import { MongoClient, type Db } from 'mongodb';
 
 const DEFAULT_DB_NAME = 'vyapnexa';
+
+let appliedDnsConfig: string | null = null;
+
+/**
+ * Applies custom DNS servers (e.g. 8.8.8.8,1.1.1.1) before MongoClient initialization
+ * ONLY when MONGODB_DNS_SERVERS is explicitly configured.
+ */
+export function applyConfiguredMongoDns(
+  rawServers: string | undefined = process.env.MONGODB_DNS_SERVERS,
+): void {
+  const trimmed = rawServers?.trim();
+  if (!trimmed || trimmed === appliedDnsConfig) return;
+  const servers = trimmed
+    .split(',')
+    .map((s) => s.trim())
+    .filter((s) => s.length > 0);
+  if (servers.length > 0) {
+    dns.setServers(servers);
+    appliedDnsConfig = trimmed;
+  }
+}
 
 interface MongoCache {
   uri: string;
@@ -19,6 +41,8 @@ export async function getMongoDb(
   if (!mongoUri || mongoUri.trim() === '') {
     throw new DbConfigError('MongoDB is not configured on the server.');
   }
+
+  applyConfiguredMongoDns();
 
   if (
     globalThis.__vyapnexaSaasMongoCache &&

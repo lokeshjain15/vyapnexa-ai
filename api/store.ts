@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from '@vercel/node';
 import crypto from 'node:crypto';
 import { MongoClient, type Db } from 'mongodb';
 import { z } from 'zod';
+import { applyConfiguredMongoDns } from '../server/db';
 import { appStateV2Schema } from '../src/data/storage';
 import { createEmptyStoreState } from '../src/data/storage';
 import type { AppStateV2 } from '../src/domain/types';
@@ -100,6 +101,7 @@ declare global {
 }
 
 async function getMongoClient(mongoUri: string): Promise<MongoClient> {
+  applyConfiguredMongoDns();
   if (
     globalThis.__vyapnexaMongoCache &&
     globalThis.__vyapnexaMongoCache.uri === mongoUri

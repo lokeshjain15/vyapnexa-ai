@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import { MongoClient, type Db } from 'mongodb';
+import { applyConfiguredMongoDns } from '../server/db';
 import {
   generatedPromoContentSchema,
   generatePromoRequestSchema,
@@ -252,6 +253,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   const mongoUri = process.env.MONGODB_URI;
   if (mongoUri) {
     try {
+      applyConfiguredMongoDns();
       const client = new MongoClient(mongoUri, {
         serverSelectionTimeoutMS: 3_000,
         connectTimeoutMS: 3_000,

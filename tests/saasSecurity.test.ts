@@ -174,6 +174,38 @@ describe('Multi-Tenant SaaS Authentication, Authorization & Business Workflows (
       expect(onbRes.statusCode).toBe(201);
       const storeA = (onbRes.body.store as { storeId: string }).storeId;
 
+      // 1b. Duplicate onboarding call returns existing store instead of creating a second one
+      const dupOnbRes = createMockRes();
+      await handleAuthRoute(
+        createMockReq({
+          method: 'POST',
+          token: 'hdr.userA.sig',
+          body: {
+            fullName: 'Merchant A',
+            shopName: 'Duplicate Attempt',
+            businessCategory: 'Kirana & Grocery',
+            neighborhood: 'MG Road',
+            city: 'Pune',
+          },
+        }),
+        dupOnbRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(dupOnbRes.statusCode).toBe(200);
+      expect(dupOnbRes.body.alreadyOnboarded).toBe(true);
+      expect((dupOnbRes.body.store as { storeId: string }).storeId).toBe(storeA);
+
+      // 1c. Subsequent GET /api/auth returns onboardingCompleted: true and existing store
+      const sessRes = createMockRes();
+      await handleAuthRoute(
+        createMockReq({ method: 'GET', token: 'hdr.userA.sig' }),
+        sessRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(sessRes.statusCode).toBe(200);
+      expect((sessRes.body.profile as { onboardingCompleted: boolean }).onboardingCompleted).toBe(true);
+      expect((sessRes.body.stores as Array<{ storeId: string }>).length).toBe(1);
+
       // 2. Cross-user isolation: User B cannot read User A's business, products, or orders
       const crossBiz = createMockRes();
       await handleBusinessRoute(

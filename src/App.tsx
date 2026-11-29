@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { User } from 'firebase/auth';
 import {
   computeCategoryDistribution,
@@ -76,10 +76,13 @@ export function App() {
 
   // Auth & SaaS session state
   const [authInitialized, setAuthInitialized] = useState(false);
+  const [sessionLoading, setSessionLoading] = useState(false);
+  const [sessionError, setSessionError] = useState<string | null>(null);
   const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
   const [viewMode, setViewMode] = useState<AppViewMode>('landing');
   const [authInitialMode, setAuthInitialMode] = useState<AuthMode>('signin');
   const [isDemoMode, setIsDemoMode] = useState(false);
+  const hydratingUidRef = useRef<string | null>(null);
 
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null);
   const [activeStore, setActiveStore] = useState<BusinessStore | null>(null);
@@ -122,14 +125,23 @@ export function App() {
   }, []);
 
   // Hydrate authenticated merchant session from MongoDB
-  const hydrateAuthenticatedSession = useCallback(async (user: User) => {
+  const hydrateAuthenticatedSession = useCallback(async (user: User, force = false) => {
     if (!user.emailVerified) {
+      setSessionLoading(false);
+      setSessionError(null);
       setAuthInitialMode('verify');
       setViewMode('auth');
       return;
     }
 
+    if (!force && hydratingUidRef.current === user.uid) {
+      return;
+    }
+    hydratingUidRef.current = user.uid;
+    setSessionLoading(true);
+    setSessionError(null);
     setSyncStatus('syncing');
+
     try {
       const session = await saasApi.getSession();
       setUserProfile(session.profile);
@@ -166,7 +178,12 @@ export function App() {
       setViewMode('app');
     } catch (err) {
       setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to load cloud store.');
+      const msg = err instanceof Error ? err.message : 'Failed to load your merchant store from MongoDB.';
+      setSessionError(msg);
+      announce(msg);
+    } finally {
+      hydratingUidRef.current = null;
+      setSessionLoading(false);
     }
   }, [announce]);
 
@@ -895,10 +912,37 @@ export function App() {
   };
 
   // ── Route Views ──────────────────────────────────────────────────
-  if (!authInitialized) {
+  if (!authInitialized || (firebaseUser && sessionLoading)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-[#faf8f4] text-sm font-medium text-emerald-900">
         Loading VyapNexa AI...
+      </div>
+    );
+  }
+
+  if (firebaseUser && sessionError && viewMode !== 'app') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-[#faf8f4] px-4">
+        <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm space-y-4">
+          <h1 className="text-lg font-bold text-slate-900">Unable to Load Merchant Store</h1>
+          <p className="text-xs text-rose-700">{sessionError}</p>
+          <div className="flex justify-center gap-2">
+            <button
+              type="button"
+              onClick={() => void hydrateAuthenticatedSession(firebaseUser, true)}
+              className="rounded-lg bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900"
+            >
+              Retry Connection
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleLogout()}
+              className="rounded-lg border border-slate-300 px-4 py-2 text-xs font-medium text-slate-700 hover:bg-slate-50"
+            >
+              Sign Out
+            </button>
+          </div>
+        </div>
       </div>
     );
   }
@@ -949,7 +993,7 @@ export function App() {
       <OnboardingWizard
         profile={userProfile}
         onCompleted={() => {
-          if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser);
+          if (firebaseUser) void hydrateAuthenticatedSession(firebaseUser, true);
         }}
         onExploreDemo={() => {
           setIsDemoMode(true);

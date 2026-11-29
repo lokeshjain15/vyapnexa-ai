@@ -83,6 +83,23 @@ export async function handleAuthRoute(
       .project({ tokenHash: 0 })
       .toArray();
 
+    // If a store already exists for this ownerUid, ensure onboardingCompleted is synced
+    if (stores.length > 0 && (!profile.onboardingCompleted || !profile.activeStoreId)) {
+      const primaryStoreId = String(stores[0]!.storeId ?? stores[0]!._id);
+      await usersCol.updateOne(
+        { _id: user.uid as never },
+        {
+          $set: {
+            onboardingCompleted: true,
+            activeStoreId: primaryStoreId,
+            updatedAt: now,
+          },
+        },
+      );
+      profile.onboardingCompleted = true;
+      profile.activeStoreId = primaryStoreId;
+    }
+
     res.status(200).json({
       profile: { ...profile, _id: undefined },
       stores,
@@ -197,6 +214,33 @@ export async function handleAuthRoute(
 
     const d = parsed.data;
     const now = new Date().toISOString();
+
+    // Prevent duplicate store creation if this merchant already has a store
+    const existingStore = await storesCol.findOne(
+      { ownerUid: user.uid },
+      { projection: { tokenHash: 0 } },
+    );
+    if (existingStore) {
+      const existingStoreId = String(existingStore.storeId ?? existingStore._id);
+      await usersCol.updateOne(
+        { _id: user.uid as never },
+        {
+          $set: {
+            onboardingCompleted: true,
+            activeStoreId: existingStoreId,
+            updatedAt: now,
+          },
+        },
+      );
+      const updatedProfile = await usersCol.findOne({ _id: user.uid as never });
+      res.status(200).json({
+        profile: updatedProfile ? { ...updatedProfile, _id: undefined } : null,
+        store: { ...existingStore, _id: undefined },
+        alreadyOnboarded: true,
+      });
+      return;
+    }
+
     const storeId = `store-${crypto.randomBytes(8).toString('hex')}`;
 
     const newStore: BusinessStore & { _id: string } = {

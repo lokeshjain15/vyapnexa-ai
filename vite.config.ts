@@ -171,6 +171,7 @@ function localPromoApiPlugin(): Plugin {
       const serverEnvKeys = [
         'MONGODB_URI',
         'MONGODB_DB',
+        'MONGODB_DNS_SERVERS',
         'GEMINI_API_KEY',
         'GEMINI_MODEL',
         'FIREBASE_PROJECT_ID',

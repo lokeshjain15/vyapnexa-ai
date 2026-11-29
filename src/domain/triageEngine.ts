@@ -13,6 +13,10 @@ import type {
   TriageThresholds,
 } from './types.js';
 
+const MIN_SALES_HISTORY_FOR_VELOCITY = 2;
+const MIN_OBSERVATION_DAYS = 7;
+const URGENT_EXPIRY_DAYS = 2;
+
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
 }
@@ -48,7 +52,8 @@ export function calculateSalesVelocity(
     : null;
 
   const hasSufficientHistory =
-    daysTracked >= thresholds.minHistoryDaysForDeadStock || product.salesHistory.length >= 2;
+    daysTracked >= thresholds.minHistoryDaysForDeadStock ||
+    product.salesHistory.length >= MIN_SALES_HISTORY_FOR_VELOCITY;
 
   if (!hasSufficientHistory) {
     return {
@@ -77,7 +82,10 @@ export function calculateSalesVelocity(
     }
   }
 
-  const observationDays = Math.max(7, diffCalendarDays(referenceDate, earliestDate) + 1);
+  const observationDays = Math.max(
+    MIN_OBSERVATION_DAYS,
+    diffCalendarDays(referenceDate, earliestDate) + 1,
+  );
   const averageDailySales = round2(totalUnitsSold / observationDays);
 
   return {
@@ -340,7 +348,7 @@ export function analyzeProduct(
   } else if (
     flags.includes('NEAR_EXPIRY') &&
     earliestSellableExpiryDays !== null &&
-    earliestSellableExpiryDays <= 2
+    earliestSellableExpiryDays <= URGENT_EXPIRY_DAYS
   ) {
     priorityScore = 92;
     primaryFlag = 'NEAR_EXPIRY';
@@ -456,6 +464,10 @@ export function analyzeProduct(
   };
 }
 
+/**
+ * Runs `analyzeProduct` across an entire product catalog and returns a
+ * `Map<productId, TriageResult>` for O(1) dashboard and clearance lookups.
+ */
 export function analyzeInventory(
   products: Product[],
   options: {

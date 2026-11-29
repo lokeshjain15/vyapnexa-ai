@@ -207,7 +207,7 @@ export function AppShell({
             </button>
 
             <div className="hidden h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-emerald-700/80 ring-1 ring-emerald-300/30 sm:flex">
-              <img src="/logo.svg" alt="VyapNexa AI logo" className="h-6 w-6" aria-hidden="true" />
+              <img src="/logo.svg" alt="" className="h-6 w-6" aria-hidden="true" />
             </div>
 
             <div className="min-w-0">

@@ -1,5 +1,6 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
 import type { Db } from 'mongodb';
+import type { ZodType } from 'zod';
 import { checkRateLimit } from '../api/store.js';
 import { DbConfigError, getMongoDb } from './db.js';
 import {
@@ -31,6 +32,24 @@ export function getQueryParam(req: VercelRequest, key: string): string | undefin
   const val = req.query[key];
   if (Array.isArray(val)) return val[0];
   return val;
+}
+
+/**
+ * Validates `req.body` against a Zod schema and sends a 400 JSON error if invalid.
+ * Returns the parsed data on success, or `null` when an error response was sent.
+ */
+export function parseBody<T>(
+  req: VercelRequest,
+  res: VercelResponse,
+  schema: ZodType<T>,
+  fallbackError = 'Invalid request payload.',
+): T | null {
+  const parsed = schema.safeParse(req.body);
+  if (!parsed.success) {
+    res.status(400).json({ error: parsed.error.issues[0]?.message ?? fallbackError });
+    return null;
+  }
+  return parsed.data;
 }
 
 export function getClientIp(req: VercelRequest): string {

@@ -12,6 +12,7 @@ import {
   applyFefoSale,
 } from './domain/batchEngine';
 import { getTodayISO } from './domain/dateUtils';
+import { deriveNotifications } from './domain/notifications';
 import { analyzeInventory } from './domain/triageEngine';
 import type { AppStateV2, CampaignRecord, Product } from './domain/types';
 import type {
@@ -317,68 +318,17 @@ export function App() {
   }, [salesOrders, metrics.realizedGrossProfit]);
 
   // Derived real in-app notifications
-  const notifications: AppNotification[] = useMemo(() => {
-    const list: AppNotification[] = [];
-    if (metrics.expiredCount > 0) {
-      list.push({
-        id: 'notif-expired',
-        type: 'critical',
-        title: `${metrics.expiredCount} Expired SKU(s)`,
-        message: 'Quarantine or write off expired batches immediately.',
-        category: 'expiry',
-        createdAt: referenceDate,
-        read: dismissedNotifs.has('notif-expired'),
-      });
-    }
-    if (metrics.nearExpiryCount > 0) {
-      list.push({
-        id: 'notif-near-expiry',
-        type: 'warning',
-        title: `${metrics.nearExpiryCount} Near-Expiry SKU(s)`,
-        message: 'Launch clearance promos to recover capital before expiry.',
-        category: 'expiry',
-        createdAt: referenceDate,
-        read: dismissedNotifs.has('notif-near-expiry'),
-      });
-    }
-    if (metrics.outOfStockCount > 0 || metrics.lowStockCount > 0) {
-      list.push({
-        id: 'notif-stock',
-        type: 'warning',
-        title: `${metrics.outOfStockCount + metrics.lowStockCount} Low / Out-of-Stock SKU(s)`,
-        message: 'Review reorder recommendations or create a Purchase Order.',
-        category: 'stock',
-        createdAt: referenceDate,
-        read: dismissedNotifs.has('notif-stock'),
-      });
-    }
-    const pendingPos = purchaseOrders.filter(
-      (p) => p.status === 'Ordered' || p.status === 'Partially Received',
-    ).length;
-    if (pendingPos > 0) {
-      list.push({
-        id: 'notif-pos',
-        type: 'info',
-        title: `${pendingPos} Pending Purchase Order(s)`,
-        message: 'Record deliveries when supplier shipments arrive.',
-        category: 'orders',
-        createdAt: referenceDate,
-        read: dismissedNotifs.has('notif-pos'),
-      });
-    }
-    if (syncStatus === 'error' || syncStatus === 'conflict') {
-      list.push({
-        id: 'notif-sync',
-        type: 'critical',
-        title: syncStatus === 'conflict' ? 'Sync Conflict' : 'Cloud Sync Error',
-        message: 'Check your connection or refresh your business settings.',
-        category: 'sync',
-        createdAt: referenceDate,
-        read: dismissedNotifs.has('notif-sync'),
-      });
-    }
-    return list;
-  }, [metrics, purchaseOrders, syncStatus, referenceDate, dismissedNotifs]);
+  const notifications: AppNotification[] = useMemo(
+    () =>
+      deriveNotifications({
+        metrics,
+        purchaseOrders,
+        syncStatus,
+        referenceDate,
+        dismissedIds: dismissedNotifs,
+      }),
+    [metrics, purchaseOrders, syncStatus, referenceDate, dismissedNotifs],
+  );
 
   const urgentCount = metrics.expiredCount + metrics.nearExpiryCount + metrics.outOfStockCount;
   const hasDemoItems = isDemoMode && demoState.products.some((p) => p.isDemo);
@@ -818,22 +768,23 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateCommerce(activeStore.storeId, { action: 'receive-po', ...payload });
-      const [inv, comm] = await Promise.all([
-        saasApi.getInventory(activeStore.storeId),
-        saasApi.getCommerce(activeStore.storeId),
-      ]);
-      setCloudProducts(inv.products);
-      setCloudMovements(inv.movements);
-      setCloudPurchaseOrders(comm.purchaseOrders);
-      setSyncStatus('synced');
-      announce('Stock received and batches updated.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to receive purchase order.');
-    }
+    await cloudMutate(
+      async () => {
+        await saasApi.mutateCommerce(activeStore.storeId, { action: 'receive-po', ...payload });
+        const [inv, comm] = await Promise.all([
+          saasApi.getInventory(activeStore.storeId),
+          saasApi.getCommerce(activeStore.storeId),
+        ]);
+        return { inv, comm };
+      },
+      ({ inv, comm }) => {
+        setCloudProducts(inv.products);
+        setCloudMovements(inv.movements);
+        setCloudPurchaseOrders(comm.purchaseOrders);
+      },
+      'Stock received and batches updated.',
+      'Failed to receive purchase order.',
+    );
   };  const handleUpdatePoStatus = async (poId: string, status: 'Ordered' | 'Cancelled') => {
     if (isDemoMode) {
       setDemoCommerce((prev) => ({
@@ -925,22 +876,24 @@ export function App() {
     }
 
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      const res = await saasApi.mutateCommerce<{ salesOrder: SalesOrder }>(activeStore.storeId, {
-        action: 'create-so',
-        so: payload,
-      });
-      const inv = await saasApi.getInventory(activeStore.storeId);
-      setCloudProducts(inv.products);
-      setCloudMovements(inv.movements);
-      setCloudSalesOrders((prev) => [res.salesOrder, ...prev]);
-      setSyncStatus('synced');
-      announce(`Completed ${res.salesOrder.invoiceNumber}.`);
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to create sales order.');
-    }
+    await cloudMutate(
+      async () => {
+        const res = await saasApi.mutateCommerce<{ salesOrder: SalesOrder }>(activeStore.storeId, {
+          action: 'create-so',
+          so: payload,
+        });
+        const inv = await saasApi.getInventory(activeStore.storeId);
+        return { salesOrder: res.salesOrder, inv };
+      },
+      ({ salesOrder, inv }) => {
+        setCloudProducts(inv.products);
+        setCloudMovements(inv.movements);
+        setCloudSalesOrders((prev) => [salesOrder, ...prev]);
+        announce(`Completed ${salesOrder.invoiceNumber}.`);
+      },
+      '',
+      'Failed to create sales order.',
+    );
   };
 
   const handleRefundSo = async (soId: string) => {
@@ -952,22 +905,23 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    setSyncStatus('syncing');
-    try {
-      await saasApi.mutateCommerce(activeStore.storeId, { action: 'refund-so', soId });
-      const [inv, comm] = await Promise.all([
-        saasApi.getInventory(activeStore.storeId),
-        saasApi.getCommerce(activeStore.storeId),
-      ]);
-      setCloudProducts(inv.products);
-      setCloudMovements(inv.movements);
-      setCloudSalesOrders(comm.salesOrders);
-      setSyncStatus('synced');
-      announce('Order refunded and inventory restored.');
-    } catch (err) {
-      setSyncStatus('error');
-      announce(err instanceof Error ? err.message : 'Failed to process refund.');
-    }
+    await cloudMutate(
+      async () => {
+        await saasApi.mutateCommerce(activeStore.storeId, { action: 'refund-so', soId });
+        const [inv, comm] = await Promise.all([
+          saasApi.getInventory(activeStore.storeId),
+          saasApi.getCommerce(activeStore.storeId),
+        ]);
+        return { inv, comm };
+      },
+      ({ inv, comm }) => {
+        setCloudProducts(inv.products);
+        setCloudMovements(inv.movements);
+        setCloudSalesOrders(comm.salesOrders);
+      },
+      'Order refunded and inventory restored.',
+      'Failed to process refund.',
+    );
   };
 
   const handleUpsertExpense = async (
@@ -1025,18 +979,18 @@ export function App() {
   // ── Route Views ──────────────────────────────────────────────────
   if (!authInitialized || (firebaseUser && sessionLoading)) {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf8f4] text-sm font-medium text-emerald-900">
+      <main className="flex min-h-screen items-center justify-center bg-[#faf8f4] text-sm font-medium text-emerald-900" role="status" aria-live="polite">
         Loading VyapNexa AI...
-      </div>
+      </main>
     );
   }
 
   if (firebaseUser && sessionError && viewMode !== 'app') {
     return (
-      <div className="flex min-h-screen items-center justify-center bg-[#faf8f4] px-4">
+      <main className="flex min-h-screen items-center justify-center bg-[#faf8f4] px-4">
         <div className="max-w-md rounded-2xl border border-rose-200 bg-white p-6 text-center shadow-sm space-y-4">
           <h1 className="text-lg font-bold text-slate-900">Unable to Load Merchant Store</h1>
-          <p className="text-xs text-rose-700">{sessionError}</p>
+          <p className="text-xs text-rose-700" role="alert">{sessionError}</p>
           <div className="flex justify-center gap-2">
             <button
               type="button"
@@ -1054,7 +1008,7 @@ export function App() {
             </button>
           </div>
         </div>
-      </div>
+      </main>
     );
   }
 

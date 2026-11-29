@@ -73,6 +73,7 @@ export function Modal({
   return (
     <dialog
       ref={dialogRef}
+      aria-modal="true"
       aria-labelledby={titleId}
       onCancel={handleCancel}
       onKeyDown={handleKeyDown}
@@ -80,9 +81,9 @@ export function Modal({
       className={`w-[calc(100%-2rem)] ${maxWidthClass} rounded-2xl border border-emerald-950/15 bg-white p-0 text-slate-900 shadow-2xl`}
     >
       <div className="flex items-center justify-between border-b border-slate-200 px-5 py-4">
-        <h1 id={titleId} className="text-lg font-semibold text-emerald-950">
+        <h2 id={titleId} className="text-lg font-semibold text-emerald-950">
           {title}
-        </h1>
+        </h2>
         <button
           type="button"
           onClick={onClose}

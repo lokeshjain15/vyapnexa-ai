@@ -56,6 +56,21 @@ export function createInitialDemoState(referenceDate: string = getTodayISO()): A
   };
 }
 
+export function createEmptyStoreState(
+  settings: AppStateV2['settings'] = DEFAULT_SETTINGS,
+  thresholds: AppStateV2['thresholds'] = DEFAULT_THRESHOLDS,
+): AppStateV2 {
+  return {
+    schemaVersion: 2,
+    products: [],
+    movements: [],
+    settings: { ...settings },
+    thresholds: { ...thresholds },
+    campaigns: [],
+    onboardingDismissed: true,
+  };
+}
+
 /**
  * Migrates a legacy v1 state payload (without batches/movements/minProfitMarginPct)
  * into a validated v2 state without losing merchant data.

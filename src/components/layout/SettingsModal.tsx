@@ -1,33 +1,38 @@
 import { useEffect, useState } from 'react';
 import type { StoreSettings, TriageThresholds } from '../../domain/types';
 import { storeSettingsSchema, triageThresholdsSchema } from '../../domain/validation';
+import { sanitizeStoreId } from '../../services/storeApi';
 import { Modal } from '../ui/Modal';
 
 interface SettingsModalProps {
   open: boolean;
   settings: StoreSettings;
   thresholds: TriageThresholds;
+  storeId: string;
   onClose: () => void;
-  onSave: (settings: StoreSettings, thresholds: TriageThresholds) => void;
+  onSave: (settings: StoreSettings, thresholds: TriageThresholds, storeId: string) => void;
 }
 
 export function SettingsModal({
   open,
   settings,
   thresholds,
+  storeId,
   onClose,
   onSave,
 }: SettingsModalProps) {
   const [draftSettings, setDraftSettings] = useState<StoreSettings>(settings);
   const [draftThresholds, setDraftThresholds] = useState<TriageThresholds>(thresholds);
+  const [draftStoreId, setDraftStoreId] = useState(storeId);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!open) return;
     setDraftSettings(settings);
     setDraftThresholds(thresholds);
+    setDraftStoreId(storeId);
     setError(null);
-  }, [open, settings, thresholds]);
+  }, [open, settings, thresholds, storeId]);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -42,7 +47,7 @@ export function SettingsModal({
       setError(tParsed.error.issues[0]?.message ?? 'Invalid triage thresholds.');
       return;
     }
-    onSave(sParsed.data, tParsed.data);
+    onSave(sParsed.data, tParsed.data, sanitizeStoreId(draftStoreId));
     onClose();
   };
 
@@ -179,6 +184,23 @@ export function SettingsModal({
               }
               className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
             />
+          </div>
+
+          <div className="sm:col-span-2">
+            <label htmlFor="set-store-id" className="block text-xs font-medium text-slate-700">
+              Cloud Sync Store ID (MongoDB)
+            </label>
+            <input
+              id="set-store-id"
+              type="text"
+              value={draftStoreId}
+              onChange={(e) => setDraftStoreId(e.target.value)}
+              placeholder="default-store"
+              className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm"
+            />
+            <p className="mt-1 text-[11px] text-slate-500">
+              Use the same Store ID (letters, numbers, hyphens) across devices to sync inventory via MongoDB.
+            </p>
           </div>
         </div>
 

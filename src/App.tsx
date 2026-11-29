@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   computeCategoryDistribution,
   computeDashboardMetrics,
@@ -14,12 +14,20 @@ import { getTodayISO } from './domain/dateUtils';
 import { analyzeInventory } from './domain/triageEngine';
 import type { AppStateV2, CampaignRecord, Product } from './domain/types';
 import {
+  createEmptyStoreState,
   createInitialDemoState,
   exportStateBackupJson,
   loadAppState,
   parseAndValidateBackupJson,
   saveAppState,
 } from './data/storage';
+import {
+  fetchRemoteStoreState,
+  loadStoreId,
+  saveRemoteStoreState,
+  saveStoreId,
+  type SyncStatus,
+} from './services/storeApi';
 import { AppShell, type ActiveTab } from './components/layout/AppShell';
 import { OnboardingTour } from './components/layout/OnboardingTour';
 import { SettingsModal } from './components/layout/SettingsModal';
@@ -38,11 +46,14 @@ import { ConfirmDialog } from './components/ui/ConfirmDialog';
 
 export function App() {
   const [appState, setAppState] = useState<AppStateV2>(() => loadAppState().state);
+  const [storeId, setStoreId] = useState<string>(() => loadStoreId());
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [customDiscounts, setCustomDiscounts] = useState<Record<string, number>>({});
   const [promoInitialIds, setPromoInitialIds] = useState<string[]>([]);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [resetConfirmOpen, setResetConfirmOpen] = useState(false);
+  const [clearConfirmOpen, setClearConfirmOpen] = useState(false);
   const [quickModal, setQuickModal] = useState<{
     open: boolean;
     mode: StockActionMode;
@@ -50,10 +61,52 @@ export function App() {
   }>({ open: false, mode: 'restock', product: null });
   const [announcement, setAnnouncement] = useState('');
   const [toast, setToast] = useState<string | null>(null);
+  const skipNextRemoteSaveRef = useRef(true);
+  const remoteConfiguredRef = useRef(false);
+
+  // Hydrate from MongoDB when storeId changes (falls back gracefully to LocalStorage)
+  useEffect(() => {
+    let active = true;
+    setSyncStatus('syncing');
+    void fetchRemoteStoreState(storeId).then((res) => {
+      if (!active) return;
+      remoteConfiguredRef.current = res.configured;
+      if (!res.configured) {
+        setSyncStatus('local');
+        return;
+      }
+      if (res.found && res.state) {
+        skipNextRemoteSaveRef.current = true;
+        setAppState(res.state);
+        saveAppState(res.state);
+        setSyncStatus('synced');
+      } else {
+        setSyncStatus('synced');
+      }
+    });
+    return () => {
+      active = false;
+    };
+  }, [storeId]);
 
   useEffect(() => {
     saveAppState(appState);
-  }, [appState]);
+    if (skipNextRemoteSaveRef.current) {
+      skipNextRemoteSaveRef.current = false;
+      return;
+    }
+    if (!remoteConfiguredRef.current) return;
+
+    setSyncStatus('syncing');
+    const timer = setTimeout(() => {
+      void saveRemoteStoreState(storeId, appState).then((res) => {
+        if (!res.configured) setSyncStatus('local');
+        else if (res.ok) setSyncStatus('synced');
+        else setSyncStatus('error');
+      });
+    }, 600);
+    return () => clearTimeout(timer);
+  }, [appState, storeId]);
 
   useEffect(() => {
     if (!toast) return;
@@ -289,6 +342,14 @@ export function App() {
     announce('Reset store inventory to fresh demo data.');
   };
 
+  const handleStartEmptyStore = () => {
+    setAppState((prev) => createEmptyStoreState(prev.settings, prev.thresholds));
+    setCustomDiscounts({});
+    setPromoInitialIds([]);
+    setClearConfirmOpen(false);
+    announce('Cleared demo data. Your store is now empty and ready for real inventory.');
+  };
+
   return (
     <AppShell
       activeTab={activeTab}
@@ -296,8 +357,10 @@ export function App() {
       settings={appState.settings}
       hasDemoItems={hasDemoItems}
       urgentCount={urgentCount}
+      syncStatus={syncStatus}
       onOpenSettings={() => setSettingsOpen(true)}
       onRequestResetDemo={() => setResetConfirmOpen(true)}
+      onRequestStartEmpty={() => setClearConfirmOpen(true)}
     >
       <div role="status" aria-live="polite" className="sr-only">
         {announcement}
@@ -405,8 +468,11 @@ export function App() {
         open={settingsOpen}
         settings={appState.settings}
         thresholds={appState.thresholds}
+        storeId={storeId}
         onClose={() => setSettingsOpen(false)}
-        onSave={(settings, thresholds) => {
+        onSave={(settings, thresholds, nextStoreId) => {
+          const savedId = saveStoreId(nextStoreId);
+          setStoreId(savedId);
           setAppState((prev) => ({ ...prev, settings, thresholds }));
           announce('Saved store and triage settings.');
         }}
@@ -446,6 +512,15 @@ export function App() {
         confirmLabel="Reset Demo Data"
         onCancel={() => setResetConfirmOpen(false)}
         onConfirm={handleResetDemo}
+      />
+
+      <ConfirmDialog
+        open={clearConfirmOpen}
+        title="Clear Demo Data & Start Empty Store?"
+        description="This removes all demo products, movements, and campaign history while keeping your store settings so you can add or import your real inventory."
+        confirmLabel="Clear Demo Data"
+        onCancel={() => setClearConfirmOpen(false)}
+        onConfirm={handleStartEmptyStore}
       />
     </AppShell>
   );

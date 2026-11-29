@@ -1,6 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   BarChart3,
+  Cloud,
+  CloudOff,
+  Eraser,
   LayoutDashboard,
   Megaphone,
   Menu,
@@ -11,6 +14,7 @@ import {
   X,
 } from 'lucide-react';
 import type { StoreSettings } from '../../domain/types';
+import type { SyncStatus } from '../../services/storeApi';
 
 export type ActiveTab = 'dashboard' | 'inventory' | 'clearance' | 'promo' | 'analytics';
 
@@ -20,8 +24,10 @@ interface AppShellProps {
   settings: StoreSettings;
   hasDemoItems: boolean;
   urgentCount: number;
+  syncStatus?: SyncStatus;
   onOpenSettings: () => void;
   onRequestResetDemo: () => void;
+  onRequestStartEmpty?: () => void;
   children: ReactNode;
 }
 
@@ -44,8 +50,10 @@ export function AppShell({
   settings,
   hasDemoItems,
   urgentCount,
+  syncStatus = 'local',
   onOpenSettings,
   onRequestResetDemo,
+  onRequestStartEmpty,
   children,
 }: AppShellProps) {
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -153,6 +161,35 @@ export function AppShell({
 
           {/* Right actions */}
           <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+            <span
+              className={`hidden items-center gap-1 rounded-lg px-2 py-1 text-[11px] font-medium lg:inline-flex ${
+                syncStatus === 'synced'
+                  ? 'bg-emerald-700/60 text-emerald-100'
+                  : syncStatus === 'syncing'
+                    ? 'bg-sky-600/40 text-sky-100'
+                    : 'bg-emerald-900/60 text-emerald-200/80'
+              }`}
+              title={
+                syncStatus === 'synced'
+                  ? 'Synced with MongoDB'
+                  : syncStatus === 'syncing'
+                    ? 'Syncing with MongoDB...'
+                    : 'Using local browser cache'
+              }
+            >
+              {syncStatus === 'synced' || syncStatus === 'syncing' ? (
+                <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : (
+                <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
+              )}
+              <span>
+                {syncStatus === 'synced'
+                  ? 'MongoDB Synced'
+                  : syncStatus === 'syncing'
+                    ? 'Syncing...'
+                    : 'Local Mode'}
+              </span>
+            </span>
             {urgentCount > 0 && (
               <button
                 type="button"
@@ -160,6 +197,17 @@ export function AppShell({
                 className="hidden rounded-lg bg-amber-500/20 px-2.5 py-1.5 text-[11px] font-semibold text-amber-100 ring-1 ring-amber-300/40 hover:bg-amber-500/30 sm:inline-flex"
               >
                 {urgentCount} urgent
+              </button>
+            )}
+            {hasDemoItems && onRequestStartEmpty && (
+              <button
+                type="button"
+                onClick={onRequestStartEmpty}
+                title="Clear demo items and start with an empty real store"
+                className="hidden items-center gap-1 rounded-lg border border-amber-300/40 bg-amber-500/20 px-2.5 py-1.5 text-[11px] font-medium text-amber-50 hover:bg-amber-500/30 sm:inline-flex sm:px-3 sm:text-xs"
+              >
+                <Eraser className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Start Fresh</span>
               </button>
             )}
             <button
@@ -326,6 +374,16 @@ export function AppShell({
                 <Settings className="h-4 w-4" aria-hidden="true" />
                 Store Settings
               </button>
+              {hasDemoItems && onRequestStartEmpty && (
+                <button
+                  type="button"
+                  onClick={() => { onRequestStartEmpty(); setDrawerOpen(false); }}
+                  className="flex w-full items-center gap-2 rounded-lg border border-amber-300/40 bg-amber-500/20 px-3 py-2 text-sm font-medium text-amber-50 hover:bg-amber-500/30"
+                >
+                  <Eraser className="h-4 w-4" aria-hidden="true" />
+                  Clear Demo &amp; Start Fresh
+                </button>
+              )}
               <button
                 type="button"
                 onClick={() => { onRequestResetDemo(); setDrawerOpen(false); }}

@@ -110,8 +110,8 @@ export function DashboardView({
       </div>
 
       {/* KPI Grid */}
-      <section aria-label="Key inventory metrics" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <article className="rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs sm:p-4">
+      <section aria-label="Key inventory metrics" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <article className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-3 shadow-xs sm:p-4">
           <div className="flex items-center justify-between">
             <span className="text-[10px] font-semibold uppercase tracking-wide text-slate-500 sm:text-xs">
               Total Stock Value

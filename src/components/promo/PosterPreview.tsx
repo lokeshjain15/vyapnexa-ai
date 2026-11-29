@@ -73,21 +73,21 @@ export function PosterPreview({
         </div>
       </div>
 
-      <article className="print-only-poster max-w-full overflow-hidden rounded-2xl border-4 border-[#064e3b] bg-[#faf8f4] shadow-sm">
-        <div className="bg-[#064e3b] px-4 py-4 text-white sm:px-6 sm:py-5">
-          <p className="text-xs font-semibold uppercase tracking-widest text-emerald-200">
+      <article className="print-only-poster max-w-full rounded-2xl border-4 border-[#064e3b] bg-[#faf8f4] shadow-sm">
+        <div className="rounded-t-[12px] bg-[#064e3b] px-4 py-4 text-white sm:px-6 sm:py-5">
+          <p className="break-words text-xs font-semibold uppercase tracking-widest text-emerald-200">
             {locality}
           </p>
-          <h4 className="mt-1 text-xl font-bold tracking-tight sm:text-2xl">{storeName}</h4>
+          <h4 className="mt-1 break-words text-xl font-bold tracking-tight sm:text-2xl">{storeName}</h4>
         </div>
-        <div className="space-y-4 p-4 sm:p-6">
-          <h5 className="text-xl font-bold text-emerald-950">{posterTitle}</h5>
-          <div className="whitespace-pre-line border-t border-emerald-900/15 pt-4 text-sm font-medium leading-relaxed text-slate-800">
+        <div className="min-w-0 space-y-4 p-4 sm:p-6">
+          <h5 className="break-words text-xl font-bold text-emerald-950">{posterTitle}</h5>
+          <div className="whitespace-pre-line break-words border-t border-emerald-900/15 pt-4 text-sm font-medium leading-relaxed text-slate-800">
             {posterBody}
           </div>
           <div className="rounded-xl border border-emerald-700/30 bg-emerald-50 p-4">
-            <p className="text-sm font-bold text-emerald-950">{callToAction}</p>
-            <p className="mt-1 text-xs font-medium text-emerald-800">
+            <p className="break-words text-sm font-bold text-emerald-950">{callToAction}</p>
+            <p className="mt-1 break-words text-xs font-medium text-emerald-800">
               Valid until {offerValidUntil}
               {contactInfo ? ` • ${contactInfo}` : ''}
             </p>

@@ -31,12 +31,12 @@ const NAV_ITEMS: Array<{
   shortLabel: string;
   Icon: typeof LayoutDashboard;
 }> = [
-  { id: 'dashboard', label: 'Smart Dashboard', shortLabel: 'Dashboard', Icon: LayoutDashboard },
-  { id: 'inventory', label: 'Inventory', shortLabel: 'Inventory', Icon: Package },
-  { id: 'clearance', label: 'Clearance Engine', shortLabel: 'Clearance', Icon: Tag },
-  { id: 'promo', label: 'Promo Assistant', shortLabel: 'Promo AI', Icon: Megaphone },
-  { id: 'analytics', label: 'Analytics', shortLabel: 'Analytics', Icon: BarChart3 },
-];
+    { id: 'dashboard', label: 'Smart Dashboard', shortLabel: 'Dashboard', Icon: LayoutDashboard },
+    { id: 'inventory', label: 'Inventory', shortLabel: 'Inventory', Icon: Package },
+    { id: 'clearance', label: 'Clearance Engine', shortLabel: 'Clearance', Icon: Tag },
+    { id: 'promo', label: 'Promo Assistant', shortLabel: 'Promo AI', Icon: Megaphone },
+    { id: 'analytics', label: 'Analytics', shortLabel: 'Analytics', Icon: BarChart3 },
+  ];
 
 export function AppShell({
   activeTab,
@@ -52,13 +52,32 @@ export function AppShell({
   const drawerRef = useRef<HTMLDivElement>(null);
   const hamburgerRef = useRef<HTMLButtonElement>(null);
 
-  // Close drawer on Escape
+  // Close drawer on Escape and trap Tab focus inside drawer
   useEffect(() => {
     if (!drawerOpen) return;
     const handler = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setDrawerOpen(false);
         hamburgerRef.current?.focus();
+        return;
+      }
+      if (e.key === 'Tab' && drawerRef.current) {
+        const focusable = Array.from(
+          drawerRef.current.querySelectorAll<HTMLElement>(
+            'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])',
+          ),
+        );
+        if (focusable.length === 0) return;
+        const first = focusable[0];
+        const last = focusable[focusable.length - 1];
+        if (!first || !last) return;
+        if (e.shiftKey && document.activeElement === first) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
     document.addEventListener('keydown', handler);
@@ -107,7 +126,7 @@ export function AppShell({
               aria-expanded={drawerOpen}
               aria-controls="mobile-nav-drawer"
               onClick={() => setDrawerOpen(true)}
-              className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-800/60 text-emerald-50 hover:bg-emerald-800 md:hidden"
+              className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-emerald-300/30 bg-emerald-800/60 text-emerald-50 hover:bg-emerald-800 md:hidden"
             >
               <Menu className="h-5 w-5" aria-hidden="true" />
             </button>
@@ -174,11 +193,10 @@ export function AppShell({
                   type="button"
                   aria-current={isActive ? 'page' : undefined}
                   onClick={() => handleSelectTab(id)}
-                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${
-                    isActive
-                      ? 'bg-white text-emerald-950 shadow-sm'
-                      : 'text-emerald-100 hover:bg-emerald-800/60 hover:text-white'
-                  }`}
+                  className={`inline-flex shrink-0 items-center gap-2 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${isActive
+                    ? 'bg-white text-emerald-950 shadow-sm'
+                    : 'text-emerald-100 hover:bg-emerald-800/60 hover:text-white'
+                    }`}
                 >
                   <Icon className="h-4 w-4" aria-hidden="true" />
                   <span>{label}</span>
@@ -204,9 +222,8 @@ export function AppShell({
                 type="button"
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => handleSelectTab(id)}
-                className={`flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${
-                  isActive ? 'text-emerald-800' : 'text-slate-500 hover:text-emerald-700'
-                }`}
+                className={`flex flex-1 flex-col items-center justify-center gap-1 py-2 text-[10px] font-medium transition-colors ${isActive ? 'text-emerald-800' : 'text-slate-500 hover:text-emerald-700'
+                  }`}
               >
                 <Icon
                   className={`h-5 w-5 ${isActive ? 'text-emerald-800' : 'text-slate-400'}`}
@@ -261,7 +278,7 @@ export function AppShell({
                 type="button"
                 onClick={() => { setDrawerOpen(false); hamburgerRef.current?.focus(); }}
                 aria-label="Close navigation menu"
-                className="rounded-lg p-1.5 hover:bg-emerald-800"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-lg hover:bg-emerald-800"
               >
                 <X className="h-5 w-5" aria-hidden="true" />
               </button>
@@ -278,11 +295,10 @@ export function AppShell({
                       type="button"
                       aria-current={isActive ? 'page' : undefined}
                       onClick={() => handleSelectTab(id)}
-                      className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition-colors ${
-                        isActive
-                          ? 'bg-white/15 text-white'
-                          : 'text-emerald-100 hover:bg-emerald-800 hover:text-white'
-                      }`}
+                      className={`flex w-full items-center gap-3 px-4 py-3 text-left text-sm font-medium transition-colors ${isActive
+                        ? 'bg-white/15 text-white'
+                        : 'text-emerald-100 hover:bg-emerald-800 hover:text-white'
+                        }`}
                     >
                       <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
                       {label}

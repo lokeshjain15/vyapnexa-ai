@@ -374,7 +374,7 @@ export function InventoryView({
                         {product.sku} · {product.category}
                       </p>
                     </div>
-                    {/* Action buttons */}
+                    {/* Action buttons (44x44 touch targets on mobile) */}
                     <div className="flex shrink-0 items-center gap-1">
                       <button
                         type="button"
@@ -382,7 +382,7 @@ export function InventoryView({
                         onClick={() => setStockModal({ open: true, mode: 'sale', product })}
                         aria-label={`Record sale for ${product.name}`}
                         title={triage.sellableQuantity <= 0 ? 'No sellable stock' : 'Record FEFO Sale'}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900 disabled:cursor-not-allowed disabled:opacity-40"
                       >
                         <ShoppingBag className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -390,7 +390,7 @@ export function InventoryView({
                         type="button"
                         onClick={() => setStockModal({ open: true, mode: 'restock', product })}
                         aria-label={`Add stock for ${product.name}`}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-emerald-50 hover:text-emerald-900"
                       >
                         <PlusCircle className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -398,7 +398,7 @@ export function InventoryView({
                         type="button"
                         onClick={() => { setEditingProduct(product); setFormOpen(true); }}
                         aria-label={`Edit ${product.name}`}
-                        className="rounded-lg border border-slate-200 p-1.5 text-slate-700 hover:bg-slate-100"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-slate-700 hover:bg-slate-100"
                       >
                         <Edit3 className="h-4 w-4" aria-hidden="true" />
                       </button>
@@ -406,7 +406,7 @@ export function InventoryView({
                         type="button"
                         onClick={() => setDeleteTarget(product)}
                         aria-label={`Delete ${product.name}`}
-                        className="rounded-lg border border-slate-200 p-1.5 text-rose-700 hover:bg-rose-50"
+                        className="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 text-rose-700 hover:bg-rose-50"
                       >
                         <Trash2 className="h-4 w-4" aria-hidden="true" />
                       </button>

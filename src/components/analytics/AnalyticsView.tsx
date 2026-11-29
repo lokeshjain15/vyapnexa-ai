@@ -47,8 +47,8 @@ export function AnalyticsView({
       </div>
 
       {/* Realized vs At-Risk Summary */}
-      <section aria-label="Financial breakdown" className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
-        <article className="rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
+      <section aria-label="Financial breakdown" className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <article className="min-w-0 rounded-2xl border border-slate-200/90 bg-white p-4 shadow-xs">
           <p className="text-xs font-medium text-slate-500">Recorded Sales Revenue</p>
           <p className="mt-1 text-xl font-bold text-slate-900">
             {c}{metrics.actualRecordedSalesRevenue.toLocaleString('en-IN')}

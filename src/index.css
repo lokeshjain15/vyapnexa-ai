@@ -40,9 +40,16 @@
     background: rgba(15, 23, 42, 0.52);
   }
 
-  /* Minimum touch target helper (exclude checkboxes/radios so h-4 w-4 stays square) */
-  button, [role="button"], select {
+  /* Minimum touch target helper: 44px on mobile, 36px on desktop */
+  button,
+  [role="button"],
+  select {
     min-height: 36px;
+  }
+  @media (max-width: 767px) {
+    button, [role="button"], select {
+      min-height: 44px;
+    }
   }
 
   /* Responsive table helper: allow tables to scroll when parent is narrow */

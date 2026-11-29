@@ -54,7 +54,7 @@ function getFirebaseAdminConfig(): {
     return {
       projectId: projectId.trim(),
       clientEmail: clientEmail.trim(),
-      privateKey: privateKey.replace(/\\n/g, '\n'),
+      privateKey: privateKey.trim().replace(/^["']|["']$/g, '').replace(/\\n/g, '\n'),
     };
   }
   return null;

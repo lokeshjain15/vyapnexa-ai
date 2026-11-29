@@ -93,22 +93,20 @@ npm run dev
   - `Estimated Avoided Write-Off = Cost Price × Eligible Clearance Qty` (for near-expiry/dead stock)
   - Below-cost discounts are prevented by default and require explicit merchant confirmation.
 
-## 8. Security Safeguards & Cloud Sync Architecture
+## 8. Security Safeguards & Multi-Tenant Cloud Architecture
 
-- **Server-Side Credentials**: `GEMINI_API_KEY` and `MONGODB_URI` are read only inside serverless functions (`api/generate-promo.ts`, `api/store.ts`) and Vite dev middleware, never bundled into client JS or prefixed with `VITE_`.
-- **Authenticated Cloud Sync (`api/store.ts`)**:
-  - `POST /api/store` generates a unique `storeId` and a 128-bit cryptographically random Bearer `accessToken` (`crypto.randomBytes(16)`).
-  - Only the **SHA-256 hash** (`tokenHash`) is stored in MongoDB; the raw token is shown **once** on creation and never stored on the server.
-  - Every `GET` and `PUT /api/store` request requires `Authorization: Bearer <token>`, verified via constant-time `crypto.timingSafeEqual`.
-  - **Bearer Credential Model**: The Store Access Token is a bearer credential (not a full multi-user account/RBAC system). Anyone possessing the token can read and write that store.
-  - Legacy unauthenticated records (e.g., `default-store` without `tokenHash`) are denied with HTTP `403` to prevent unauthorized access.
-- **Public Demo Isolation**: Visitors without cloud credentials run entirely in their browser's isolated `localStorage`. Demo data (`isDemo: true`) is never synced to a shared MongoDB record.
-- **MongoDB-Backed Rate Limiting**: Atomic sliding-window counters in MongoDB (`rate_limits` collection) enforce per-IP limits on `POST /api/store` (5/hr), `GET /api/store` (60/min), `PUT /api/store` (30/min), and `POST /api/generate-promo` (20/min), returning HTTP `429` with `Retry-After`.
-- **Optimistic Concurrency & Conflict Handling**: Every store document carries a monotonic `rev` counter. `PUT /api/store` requires `expectedRev`; stale writes return HTTP `409 Conflict`. The UI preserves unsynchronized local edits and surfaces a conflict resolution banner (*Keep Local & Sync* vs *Load Cloud Version*).
+- **Server-Side Credentials**: `GEMINI_API_KEY`, `MONGODB_URI`, and Firebase Admin service account credentials (`FIREBASE_PROJECT_ID`, `FIREBASE_CLIENT_EMAIL`, `FIREBASE_PRIVATE_KEY`) are read only inside serverless functions (`api/*.ts`, `server/*.ts`) and Vite dev middleware, never bundled into client JS or prefixed with `VITE_`.
+- **Firebase ID Token Authentication & Store Ownership**:
+  - Authenticated merchants sign in via Firebase Auth (Google OAuth or Email/Password).
+  - Every `/api/auth`, `/api/business`, `/api/inventory`, and `/api/commerce` request requires a valid `Authorization: Bearer <Firebase ID Token>` verified server-side via `firebase-admin` (`server/firebaseAdmin.ts`, `server/authMiddleware.ts`).
+  - `requireStoreOwnership()` enforces `store.ownerUid === user.uid` on every store read and mutation, returning `403 Forbidden` for cross-user access.
+- **Public Demo Isolation**: Visitors without signing in can click **Explore Live Demo** to run entirely in their browser's isolated `localStorage`. Demo data (`isDemo: true`) is never synced to MongoDB.
+- **MongoDB-Backed Rate Limiting**: Atomic sliding-window counters in MongoDB (`rate_limits` collection) enforce per-UID/IP limits across `/api/auth`, `/api/business`, `/api/inventory`, `/api/commerce`, `/api/store`, and `/api/generate-promo`, returning HTTP `429` with `Retry-After`.
+- **Optimistic Concurrency & Idempotency**: Store settings carry a monotonic `rev` counter (`PUT /api/business` requires `expectedRev` and returns `409 Conflict` on stale writes). Purchase Order receipts and Sales Orders use `idempotencyKey` guards to prevent duplicate stock mutations.
 - **Zero-Stock, Expired & Pharmacy Protection**: Enforced across domain logic, UI eligibility, and server-side Zod validation (`promoSchema.ts`). Prescription medicines are permanently blocked; Pharmacy & OTC is disabled by default.
 - **Prompt-Injection & Fact Verification**: Inventory text is stripped of control characters and isolated as untrusted JSON data; AI outputs are validated against `generatedPromoContentSchema` and checked by `verifyGeneratedFacts()` to reject medical claims or invented discounts.
 - **CSV Formula Injection Prevention**: Exported cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` are prefixed with `'` (`sanitizeCsvCell`).
-- **HTTP Security Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, strict `Content-Security-Policy`, `Referrer-Policy`, and `Permissions-Policy`.
+- **HTTP Security Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy: same-origin-allow-popups`, `Cache-Control: no-store`, strict `Content-Security-Policy`, `Referrer-Policy`, and `Permissions-Policy`.
 
 ## 9. Accessibility Implementation (WCAG 2.2 AA)
 
@@ -128,18 +126,17 @@ npm run build
 
 ## 11. Known Limitations & Production Requirements
 
-- **Bearer Token Model**: Cloud Sync uses per-store bearer tokens rather than full user accounts/OAuth. Keep your Store Access Token private.
-- **MongoDB Atlas for Production**: Local `mongodb://localhost:27017` works only for local development. Before deploying to Vercel, provision a **MongoDB Atlas** cluster, allow Vercel network access, and set `MONGODB_URI`, `MONGODB_DB`, and `GEMINI_API_KEY` in Vercel Environment Variables.
-- **Client-Supplied Facts**: Without a central POS backend, inventory quantities and prices originate from merchant input.
-- **Future Improvements**: User accounts/RBAC, barcode/camera scanning for fast batch intake, and automated POS receipt parsing.
+- **MongoDB Atlas for Production**: Local `mongodb://localhost:27017` works only for local development. For Vercel production, configure a **MongoDB Atlas** cluster with `MONGODB_URI`, `MONGODB_DB`, `MONGODB_DNS_SERVERS` (if needed), `GEMINI_API_KEY`, and Firebase Admin credentials in Vercel Environment Variables.
+- **Client-Supplied Facts**: Without a central POS hardware integration, inventory quantities and prices originate from merchant input or CSV import.
+- **Future Improvements**: Barcode/camera scanning for fast batch intake, automated POS receipt OCR parsing, and multi-staff role-based access control (RBAC).
 
 ## 12. Competition Evaluation Criteria Mapping
 
 | Criterion | Implementation Highlights |
 |---|---|
-| **Code Quality** | Modular domain/data/service/UI architecture, strict TypeScript, zero dead code |
-| **Security** | Server-only `GEMINI_API_KEY`, Zod API & backup validation, CSV formula sanitization, CSP headers, prompt-injection isolation |
-| **Efficiency** | Deterministic local triage (zero wasted AI calls), compact prompts, lightweight SVG/Canvas visuals, ~120 KB gzipped bundle |
-| **Testing** | Automated Vitest + RTL suite covering FEFO batches, triage boundaries, clearance/pharmacy safety, API fallback, and storage migration |
-| **Accessibility** | Native `<dialog>`, keyboard navigation, `aria-live` announcements, reduced-motion & contrast compliance |
-| **Problem Alignment** | End-to-end kirana/bakery/pharmacy workflow: Batch/FEFO stock → Triage → Clearance Simulator → Multilingual WhatsApp & Printable Poster |
+| **Code Quality** | Modular domain/data/service/UI architecture, strict TypeScript (`tsc --noEmit` 0 errors), ESLint 0 warnings |
+| **Security** | Firebase Admin ID token verification, per-user store ownership isolation, server-only `GEMINI_API_KEY` & `MONGODB_URI`, Zod validation, CSV formula sanitization, CSP headers, prompt-injection isolation |
+| **Efficiency** | Deterministic local triage (zero wasted AI calls), compact prompts, code-split chunks (~130 KB gzipped main bundle) |
+| **Testing** | 47 automated Vitest + RTL tests covering FEFO batches, triage boundaries, clearance/pharmacy safety, multi-tenant SaaS security, onboarding persistence, and UI workflows |
+| **Accessibility** | Native `<dialog>`, keyboard navigation, skip-to-content link, `aria-live` announcements, reduced-motion & contrast compliance |
+| **Problem Alignment** | End-to-end kirana/bakery/pharmacy workflow: Batch/FEFO stock → Triage → Clearance Simulator → Multilingual WhatsApp & Printable Poster + Suppliers/PO/Sales/Expenses |

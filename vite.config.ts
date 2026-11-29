@@ -258,4 +258,16 @@ function localPromoApiPlugin(): Plugin {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), localPromoApiPlugin()],
+  build: {
+    rollupOptions: {
+      output: {
+        manualChunks: {
+          // Split Firebase auth client into its own chunk
+          'firebase-auth': ['firebase/app', 'firebase/auth'],
+          // Split Zod and lucide-react (heavy icon set) separately
+          vendor: ['zod', 'lucide-react'],
+        },
+      },
+    },
+  },
 });

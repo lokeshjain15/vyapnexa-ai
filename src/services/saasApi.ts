@@ -12,18 +12,28 @@ import type { CampaignRecord, InventoryMovement, Product } from '../domain/types
 import { getFreshIdToken } from './firebaseClient';
 
 async function authFetch<T>(url: string, init: RequestInit = {}): Promise<T> {
-  const token = await getFreshIdToken();
+  let token = await getFreshIdToken();
   if (!token) {
     throw new Error('Authentication session unavailable. Please sign in again.');
   }
-  const res = await fetch(url, {
-    ...init,
-    headers: {
-      'Content-Type': 'application/json',
-      ...(init.headers ?? {}),
-      Authorization: `Bearer ${token}`,
-    },
-  });
+  const doFetch = (bearer: string) =>
+    fetch(url, {
+      ...init,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(init.headers ?? {}),
+        Authorization: `Bearer ${bearer}`,
+      },
+    });
+
+  let res = await doFetch(token);
+  if (res.status === 401) {
+    const refreshed = await getFreshIdToken(true).catch(() => null);
+    if (refreshed && refreshed !== token) {
+      token = refreshed;
+      res = await doFetch(token);
+    }
+  }
   const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
   if (!res.ok) {
     throw new Error(typeof data.error === 'string' ? data.error : `Request failed (${res.status})`);

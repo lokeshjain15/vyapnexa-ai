@@ -62,8 +62,8 @@ export async function getMongoDb(
   }
 
   const client = new MongoClient(mongoUri, {
-    serverSelectionTimeoutMS: 5_000,
-    connectTimeoutMS: 5_000,
+    serverSelectionTimeoutMS: 10_000,
+    connectTimeoutMS: 10_000,
   });
 
   const clientPromise = client.connect().catch((err) => {
@@ -82,7 +82,7 @@ export async function getMongoDb(
   const connected = await clientPromise;
   const db = connected.db(dbName);
   globalThis.__vyapnexaSaasMongoCache.indexesEnsured = true;
-  await ensureTenantIndexes(db).catch(() => {});
+  await ensureTenantIndexes(db).catch(() => { });
   return db;
 }
 

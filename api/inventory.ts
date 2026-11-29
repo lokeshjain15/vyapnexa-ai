@@ -227,17 +227,17 @@ export async function handleInventoryRoute(
       const nextBatches =
         existing.batches.length <= 1
           ? [
-              {
-                id: existing.batches[0]?.id ?? `${existing.id}-b1`,
-                productId: existing.id,
-                quantity: v.quantity,
-                purchaseDate: existing.batches[0]?.purchaseDate ?? existing.createdAt,
-                expiryDate: v.isPerishable ? v.expiryDate : null,
-                costPrice: v.costPrice,
-                sellingPrice: v.sellingPrice,
-                supplier: v.supplier,
-              },
-            ]
+            {
+              id: existing.batches[0]?.id ?? `${existing.id}-b1`,
+              productId: existing.id,
+              quantity: v.quantity,
+              purchaseDate: existing.batches[0]?.purchaseDate ?? existing.createdAt,
+              expiryDate: v.isPerishable ? v.expiryDate : null,
+              costPrice: v.costPrice,
+              sellingPrice: v.sellingPrice,
+              supplier: v.supplier,
+            },
+          ]
           : existing.batches;
 
       await productsCol.updateOne(
@@ -314,23 +314,23 @@ export async function handleInventoryRoute(
       const result =
         p.mode === 'restock'
           ? addStockBatch(target, p.qty, p.date, {
-              expiryDate: p.expiryDate,
-              supplier: p.supplier,
-              reason: p.reason,
-            })
+            expiryDate: p.expiryDate,
+            supplier: p.supplier,
+            reason: p.reason,
+          })
           : p.mode === 'sale'
             ? applyFefoSale(target, p.qty, p.date, {
-                isClearance: p.isClearance,
-                reason: p.reason,
-                referenceDate: today,
-              })
+              isClearance: p.isClearance,
+              reason: p.reason,
+              referenceDate: today,
+            })
             : applyDamagedOrExpiredWriteOff(
-                target,
-                p.qty,
-                p.date,
-                p.mode === 'expired_writeoff' ? 'EXPIRED_WRITEOFF' : 'DAMAGED',
-                p.reason,
-              );
+              target,
+              p.qty,
+              p.date,
+              p.mode === 'expired_writeoff' ? 'EXPIRED_WRITEOFF' : 'DAMAGED',
+              p.reason,
+            );
 
       if (result.error) {
         res.status(400).json({ error: result.error });
@@ -382,7 +382,12 @@ export async function handleInventoryRoute(
         if (!parsedItem.success) continue;
         const prod = parsedItem.data;
         const normalizedSku = prod.sku.trim().toUpperCase();
-        const exists = await productsCol.findOne({ storeId: rawStoreId, sku: normalizedSku });
+        const exists = await productsCol.findOne({
+          $or: [
+            { storeId: rawStoreId, sku: normalizedSku },
+            { _id: prod.id as never },
+          ],
+        });
         if (exists) continue;
         const doc = {
           ...prod,
@@ -426,5 +431,12 @@ export async function handleInventoryRoute(
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
-  await handleInventoryRoute(req, res);
+  try {
+    await handleInventoryRoute(req, res);
+  } catch (err) {
+    console.error('[api/inventory] Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to save inventory change. Please retry.' });
+    }
+  }
 }

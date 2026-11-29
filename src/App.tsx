@@ -412,14 +412,24 @@ export function App() {
       return;
     }
 
-    if (!activeStore) return;
-    const res = await saasApi.mutateInventory<{ product: Product; movement: AppStateV2['movements'][number] }>(
-      activeStore.storeId,
-      { action: 'create-product', product: values },
-    );
-    setCloudProducts((prev) => [res.product, ...prev]);
-    setCloudMovements((prev) => [res.movement, ...prev]);
-    announce(`Added ${values.name} to cloud inventory.`);
+    if (!activeStore) {
+      announce('No active merchant store selected.');
+      return;
+    }
+    setSyncStatus('syncing');
+    try {
+      const res = await saasApi.mutateInventory<{ product: Product; movement: AppStateV2['movements'][number] }>(
+        activeStore.storeId,
+        { action: 'create-product', product: values },
+      );
+      setCloudProducts((prev) => [res.product, ...prev]);
+      setCloudMovements((prev) => [res.movement, ...prev]);
+      setSyncStatus('synced');
+      announce(`Added ${values.name} to cloud inventory.`);
+    } catch (err) {
+      setSyncStatus('error');
+      announce(err instanceof Error ? err.message : `Failed to add ${values.name}.`);
+    }
   };
 
   const handleEditProduct = async (productId: string, values: ProductFormValues) => {
@@ -453,14 +463,24 @@ export function App() {
       announce(`Updated ${values.name}.`);
       return;
     }
-    if (!activeStore) return;
-    const res = await saasApi.mutateInventory<{ product: Product }>(activeStore.storeId, {
-      action: 'update-product',
-      productId,
-      product: values,
-    });
-    setCloudProducts((prev) => prev.map((p) => (p.id === productId ? res.product : p)));
-    announce(`Updated ${values.name}.`);
+    if (!activeStore) {
+      announce('No active merchant store selected.');
+      return;
+    }
+    setSyncStatus('syncing');
+    try {
+      const res = await saasApi.mutateInventory<{ product: Product }>(activeStore.storeId, {
+        action: 'update-product',
+        productId,
+        product: values,
+      });
+      setCloudProducts((prev) => prev.map((p) => (p.id === productId ? res.product : p)));
+      setSyncStatus('synced');
+      announce(`Updated ${values.name}.`);
+    } catch (err) {
+      setSyncStatus('error');
+      announce(err instanceof Error ? err.message : `Failed to update ${values.name}.`);
+    }
   };
 
   const handleDeleteProduct = async (productId: string) => {
@@ -473,13 +493,23 @@ export function App() {
       if (target) announce(`Deleted ${target.name} from inventory.`);
       return;
     }
-    if (!activeStore) return;
-    await saasApi.mutateInventory(activeStore.storeId, {
-      action: 'delete-product',
-      productId,
-    });
-    setCloudProducts((prev) => prev.filter((p) => p.id !== productId));
-    if (target) announce(`Deleted ${target.name} from cloud inventory.`);
+    if (!activeStore) {
+      announce('No active merchant store selected.');
+      return;
+    }
+    setSyncStatus('syncing');
+    try {
+      await saasApi.mutateInventory(activeStore.storeId, {
+        action: 'delete-product',
+        productId,
+      });
+      setCloudProducts((prev) => prev.filter((p) => p.id !== productId));
+      setSyncStatus('synced');
+      if (target) announce(`Deleted ${target.name} from cloud inventory.`);
+    } catch (err) {
+      setSyncStatus('error');
+      announce(err instanceof Error ? err.message : 'Failed to delete product.');
+    }
   };
 
   const handleStockAction = async (payload: StockActionPayload) => {
@@ -519,14 +549,24 @@ export function App() {
       return;
     }
 
-    if (!activeStore) return;
-    const res = await saasApi.mutateInventory<{
-      product: Product;
-      movements: AppStateV2['movements'];
-    }>(activeStore.storeId, { action: 'stock-action', ...payload });
-    setCloudProducts((prev) => prev.map((p) => (p.id === payload.productId ? res.product : p)));
-    setCloudMovements((prev) => [...res.movements, ...prev]);
-    announce('Stock mutation saved to MongoDB.');
+    if (!activeStore) {
+      announce('No active merchant store selected.');
+      return;
+    }
+    setSyncStatus('syncing');
+    try {
+      const res = await saasApi.mutateInventory<{
+        product: Product;
+        movements: AppStateV2['movements'];
+      }>(activeStore.storeId, { action: 'stock-action', ...payload });
+      setCloudProducts((prev) => prev.map((p) => (p.id === payload.productId ? res.product : p)));
+      setCloudMovements((prev) => [...res.movements, ...prev]);
+      setSyncStatus('synced');
+      announce('Stock mutation saved to MongoDB.');
+    } catch (err) {
+      setSyncStatus('error');
+      announce(err instanceof Error ? err.message : 'Failed to save stock update.');
+    }
   };
 
   const handleImportProducts = async (imported: Product[]) => {
@@ -535,13 +575,23 @@ export function App() {
       announce(`Imported ${imported.length} products.`);
       return;
     }
-    if (!activeStore) return;
-    const res = await saasApi.mutateInventory<{ importedCount: number; products: Product[] }>(
-      activeStore.storeId,
-      { action: 'import-csv', products: imported },
-    );
-    setCloudProducts((prev) => [...res.products, ...prev]);
-    announce(`Imported ${res.importedCount} products to MongoDB.`);
+    if (!activeStore) {
+      announce('No active merchant store selected.');
+      return;
+    }
+    setSyncStatus('syncing');
+    try {
+      const res = await saasApi.mutateInventory<{ importedCount: number; products: Product[] }>(
+        activeStore.storeId,
+        { action: 'import-csv', products: imported },
+      );
+      setCloudProducts((prev) => [...res.products, ...prev]);
+      setSyncStatus('synced');
+      announce(`Imported ${res.importedCount} products to MongoDB.`);
+    } catch (err) {
+      setSyncStatus('error');
+      announce(err instanceof Error ? err.message : 'Failed to import products.');
+    }
   };
 
   const handleSaveCampaign = async (campaign: CampaignRecord) => {
@@ -550,8 +600,16 @@ export function App() {
       return;
     }
     if (!activeStore) return;
-    await saasApi.mutateInventory(activeStore.storeId, { action: 'save-campaign', campaign });
-    setCloudCampaigns((prev) => [campaign, ...prev]);
+    setSyncStatus('syncing');
+    try {
+      await saasApi.mutateInventory(activeStore.storeId, { action: 'save-campaign', campaign });
+      setCloudCampaigns((prev) => [campaign, ...prev]);
+      setSyncStatus('synced');
+      announce('Saved promotional campaign to MongoDB.');
+    } catch (err) {
+      setSyncStatus('error');
+      announce(err instanceof Error ? err.message : 'Failed to save promotional campaign.');
+    }
   };
 
   // ── Commerce Handlers (Demo + MongoDB) ──────────────────────────
@@ -904,7 +962,11 @@ export function App() {
       id: existingId,
       expense: data,
     });
-    setCloudExpenses((prev) => [res.expense, ...prev]);
+    setCloudExpenses((prev) =>
+      existingId
+        ? prev.map((e) => (e.id === existingId ? res.expense : e))
+        : [res.expense, ...prev],
+    );
   };
 
   const handleArchiveExpense = async (id: string) => {

@@ -112,5 +112,12 @@ export async function handleBusinessRoute(
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
-  await handleBusinessRoute(req, res);
+  try {
+    await handleBusinessRoute(req, res);
+  } catch (err) {
+    console.error('[api/business] Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to save business settings. Please retry.' });
+    }
+  }
 }

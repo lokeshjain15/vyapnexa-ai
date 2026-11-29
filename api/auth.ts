@@ -332,5 +332,12 @@ export async function handleAuthRoute(
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
-  await handleAuthRoute(req, res);
+  try {
+    await handleAuthRoute(req, res);
+  } catch (err) {
+    console.error('[api/auth] Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Authentication service encountered a database error. Please retry.' });
+    }
+  }
 }

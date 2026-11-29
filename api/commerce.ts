@@ -690,5 +690,12 @@ export async function handleCommerceRoute(
 }
 
 export default async function handler(req: VercelRequest, res: VercelResponse): Promise<void> {
-  await handleCommerceRoute(req, res);
+  try {
+    await handleCommerceRoute(req, res);
+  } catch (err) {
+    console.error('[api/commerce] Unhandled error:', err instanceof Error ? err.message : 'Unknown error');
+    if (!res.headersSent) {
+      res.status(500).json({ error: 'Failed to save commerce record. Please retry.' });
+    }
+  }
 }

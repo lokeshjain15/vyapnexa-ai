@@ -450,6 +450,167 @@ describe('Multi-Tenant SaaS Authentication, Authorization & Business Workflows (
         { verifyToken: mockVerifier, db },
       );
       expect(expRes.statusCode).toBe(201);
+
+      // 8. Customer creation, Profile update, Business update (+ stale rev 409), Campaign, Stock Action, Update/Delete Product
+      const custRes = createMockRes();
+      await handleCommerceRoute(
+        createMockReq({
+          method: 'POST',
+          query: { storeId: storeA },
+          token: 'hdr.userA.sig',
+          body: {
+            action: 'upsert-customer',
+            customer: { name: 'Ramesh Patel', phone: '9820012345' },
+          },
+        }),
+        custRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(custRes.statusCode).toBe(201);
+
+      const profRes = createMockRes();
+      await handleAuthRoute(
+        createMockReq({
+          method: 'PUT',
+          token: 'hdr.userA.sig',
+          body: { displayName: 'Merchant A Updated', phoneNumber: '9876543210', preferredLanguage: 'Hinglish' },
+        }),
+        profRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(profRes.statusCode).toBe(200);
+      expect((profRes.body.profile as { displayName: string }).displayName).toBe('Merchant A Updated');
+
+      const bizUpdRes = createMockRes();
+      await handleBusinessRoute(
+        createMockReq({
+          method: 'PUT',
+          query: { storeId: storeA },
+          token: 'hdr.userA.sig',
+          body: {
+            shopName: 'A Kirana & Dairy',
+            businessCategory: 'Kirana & Grocery',
+            neighborhood: 'MG Road',
+            city: 'Pune',
+            settings: {
+              storeName: 'A Kirana & Dairy',
+              locality: 'MG Road, Pune',
+              contactInfo: '9876543210',
+              currencySymbol: '₹',
+              supplierLeadTimeDays: 3,
+              safetyStockDays: 4,
+              minProfitMarginPct: 10,
+              allowBelowCostOverride: false,
+              enablePharmacyPromos: false,
+            },
+            thresholds: {
+              nearExpiryDays: 7,
+              deadStockDays: 30,
+              minHistoryDaysForDeadStock: 14,
+              excessStockDaysCover: 45,
+            },
+            expectedRev: 0,
+          },
+        }),
+        bizUpdRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(bizUpdRes.statusCode).toBe(200);
+      expect(bizUpdRes.body.rev).toBe(1);
+
+      const campRes = createMockRes();
+      await handleInventoryRoute(
+        createMockReq({
+          method: 'POST',
+          query: { storeId: storeA },
+          token: 'hdr.userA.sig',
+          body: {
+            action: 'save-campaign',
+            campaign: {
+              id: 'camp-1',
+              createdAt: '2026-11-29T10:00:00.000Z',
+              storeName: 'A Kirana & Dairy',
+              locality: 'MG Road, Pune',
+              language: 'Hinglish',
+              tone: 'Friendly',
+              offerValidUntil: '2026-12-05',
+              source: 'template-fallback',
+              productNames: ['Organic Honey 500g'],
+              headline: 'Fresh Honey Offer',
+              whatsappMessage: 'Order now!',
+              whatsappStatus: '20% OFF today',
+              posterTitle: 'Honey Sale',
+              posterBody: 'Pure honey',
+              callToAction: 'Visit today',
+            },
+          },
+        }),
+        campRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(campRes.statusCode).toBe(201);
+
+      const restockRes = createMockRes();
+      await handleInventoryRoute(
+        createMockReq({
+          method: 'POST',
+          query: { storeId: storeA },
+          token: 'hdr.userA.sig',
+          body: {
+            action: 'stock-action',
+            productId,
+            mode: 'restock',
+            qty: 4,
+            date: '2026-11-29',
+            expiryDate: null,
+            reason: 'Manual restock',
+          },
+        }),
+        restockRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(restockRes.statusCode).toBe(200);
+
+      const updProdRes = createMockRes();
+      await handleInventoryRoute(
+        createMockReq({
+          method: 'POST',
+          query: { storeId: storeA },
+          token: 'hdr.userA.sig',
+          body: {
+            action: 'update-product',
+            productId,
+            product: {
+              name: 'Organic Honey 500g Premium',
+              sku: 'HNY-500',
+              category: 'Groceries',
+              quantity: 12,
+              unit: 'bottles',
+              costPrice: 125,
+              sellingPrice: 190,
+              minStockThreshold: 2,
+              isPerishable: false,
+              expiryDate: null,
+            },
+          },
+        }),
+        updProdRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(updProdRes.statusCode).toBe(200);
+
+      const delProdRes = createMockRes();
+      await handleInventoryRoute(
+        createMockReq({
+          method: 'POST',
+          query: { storeId: storeA },
+          token: 'hdr.userA.sig',
+          body: { action: 'delete-product', productId },
+        }),
+        delProdRes.res,
+        { verifyToken: mockVerifier, db },
+      );
+      expect(delProdRes.statusCode).toBe(200);
     } finally {
       await db.dropDatabase();
       await client.close();

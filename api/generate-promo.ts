@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from '@vercel/node';
+import { MongoClient, type Db } from 'mongodb';
 import {
   generatedPromoContentSchema,
   generatePromoRequestSchema,
@@ -6,6 +7,7 @@ import {
   type GeneratePromoRequest,
   type GeneratePromoResponse,
 } from '../src/shared/promoSchema';
+import { checkRateLimit, RATE_LIMITS } from './store';
 
 const MAX_BODY_BYTES = 24 * 1024;
 const GEMINI_TIMEOUT_MS = 12_000;
@@ -244,6 +246,40 @@ export default async function handler(req: VercelRequest, res: VercelResponse): 
   if (serializedSize > MAX_BODY_BYTES) {
     res.status(413).json({ error: 'Request payload too large.' });
     return;
+  }
+
+  // Rate limit (MongoDB-backed when available)
+  const mongoUri = process.env.MONGODB_URI;
+  if (mongoUri) {
+    try {
+      const client = new MongoClient(mongoUri, {
+        serverSelectionTimeoutMS: 3_000,
+        connectTimeoutMS: 3_000,
+      });
+      await client.connect();
+      const db: Db = client.db(process.env.MONGODB_DB || 'vyapnexa');
+      const clientIp =
+        (Array.isArray(req.headers['x-forwarded-for'])
+          ? req.headers['x-forwarded-for'][0]
+          : req.headers['x-forwarded-for']?.split(',')[0]?.trim()) ??
+        req.socket?.remoteAddress ??
+        'unknown';
+      const rl = await checkRateLimit(
+        db,
+        `promo:${clientIp}`,
+        RATE_LIMITS['promo-generate'].limit,
+        RATE_LIMITS['promo-generate'].windowMs,
+      );
+      if (!rl.allowed) {
+        res.setHeader('Retry-After', String(rl.retryAfterSec ?? 60));
+        res.status(429).json({
+          error: 'Too many promo generation requests. Please wait.',
+        });
+        return;
+      }
+    } catch {
+      // Rate limiting is best-effort; proceed without it
+    }
   }
 
   const apiKey = process.env.GEMINI_API_KEY;

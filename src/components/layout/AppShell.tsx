@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
+  AlertTriangle,
   BarChart3,
   Cloud,
   CloudOff,
@@ -10,6 +11,7 @@ import {
   Package,
   RotateCcw,
   Settings,
+  ShieldOff,
   Tag,
   X,
 } from 'lucide-react';
@@ -168,31 +170,47 @@ export function AppShell({
                     ? 'bg-sky-600/40 text-sky-100'
                     : syncStatus === 'error'
                       ? 'bg-rose-600/50 text-rose-100'
-                      : 'bg-emerald-900/60 text-emerald-200/80'
+                      : syncStatus === 'conflict'
+                        ? 'bg-amber-500/50 text-amber-50'
+                        : syncStatus === 'unauthorized'
+                          ? 'bg-rose-700/60 text-rose-100'
+                          : 'bg-emerald-900/60 text-emerald-200/80'
                 }`}
               title={
                 syncStatus === 'synced'
-                  ? 'Synced with MongoDB'
+                  ? 'Synced with cloud store'
                   : syncStatus === 'syncing'
-                    ? 'Syncing with MongoDB...'
+                    ? 'Syncing with cloud store...'
                     : syncStatus === 'error'
-                      ? 'MongoDB unreachable — check that MongoDB server is running'
-                      : 'Using local browser cache'
+                      ? 'Cloud store unreachable'
+                      : syncStatus === 'conflict'
+                        ? 'Sync conflict — resolve in Settings'
+                        : syncStatus === 'unauthorized'
+                          ? 'Cloud credentials invalid — update in Settings'
+                          : 'Using local browser storage'
               }
             >
               {syncStatus === 'synced' || syncStatus === 'syncing' ? (
                 <Cloud className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : syncStatus === 'conflict' ? (
+                <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />
+              ) : syncStatus === 'unauthorized' ? (
+                <ShieldOff className="h-3.5 w-3.5" aria-hidden="true" />
               ) : (
                 <CloudOff className="h-3.5 w-3.5" aria-hidden="true" />
               )}
               <span className="hidden lg:inline">
                 {syncStatus === 'synced'
-                  ? 'MongoDB Synced'
+                  ? 'Cloud Synced'
                   : syncStatus === 'syncing'
                     ? 'Syncing...'
                     : syncStatus === 'error'
-                      ? 'MongoDB Offline'
-                      : 'Local Mode'}
+                      ? 'Cloud Offline'
+                      : syncStatus === 'conflict'
+                        ? 'Conflict'
+                        : syncStatus === 'unauthorized'
+                          ? 'Auth Error'
+                          : 'Local Mode'}
               </span>
             </span>
             {urgentCount > 0 && (

@@ -22,10 +22,11 @@ import {
   saveAppState,
 } from './data/storage';
 import {
+  clearCloudCredentials,
   fetchRemoteStoreState,
-  loadStoreId,
+  loadCloudCredentials,
   saveRemoteStoreState,
-  saveStoreId,
+  type CloudCredentials,
   type SyncStatus,
 } from './services/storeApi';
 import { AppShell, type ActiveTab } from './components/layout/AppShell';
@@ -46,8 +47,12 @@ import { ConfirmDialog } from './components/ui/ConfirmDialog';
 
 export function App() {
   const [appState, setAppState] = useState<AppStateV2>(() => loadAppState().state);
-  const [storeId, setStoreId] = useState<string>(() => loadStoreId());
-  const [syncStatus, setSyncStatus] = useState<SyncStatus>('idle');
+  const [cloudCreds, setCloudCreds] = useState<CloudCredentials | null>(() =>
+    loadCloudCredentials(),
+  );
+  const [syncStatus, setSyncStatus] = useState<SyncStatus>(() =>
+    loadCloudCredentials() ? 'syncing' : 'local',
+  );
   const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard');
   const [customDiscounts, setCustomDiscounts] = useState<Record<string, number>>({});
   const [promoInitialIds, setPromoInitialIds] = useState<string[]>([]);
@@ -63,23 +68,42 @@ export function App() {
   const [toast, setToast] = useState<string | null>(null);
   const skipNextRemoteSaveRef = useRef(true);
   const remoteConfiguredRef = useRef(false);
+  const remoteRevRef = useRef<number>(0);
+  const hasUnsyncedLocalRef = useRef(false);
 
-  // Hydrate from MongoDB when storeId changes (falls back gracefully to LocalStorage)
+  // Hydrate from MongoDB only when authenticated cloud credentials are present.
+  // Public demo visitors without credentials stay strictly in local browser storage.
   useEffect(() => {
+    if (!cloudCreds) {
+      remoteConfiguredRef.current = false;
+      setSyncStatus('local');
+      return;
+    }
+
     let active = true;
     setSyncStatus('syncing');
-    void fetchRemoteStoreState(storeId).then((res) => {
+    void fetchRemoteStoreState(cloudCreds).then((res) => {
       if (!active) return;
       remoteConfiguredRef.current = res.configured;
       if (!res.configured) {
         setSyncStatus('local');
         return;
       }
+      if (res.unauthorized) {
+        setSyncStatus('unauthorized');
+        return;
+      }
       if (res.error) {
         setSyncStatus('error');
         return;
       }
+      remoteRevRef.current = res.rev;
       if (res.found && res.state) {
+        // Never silently overwrite unsynced local edits; surface conflict instead
+        if (hasUnsyncedLocalRef.current) {
+          setSyncStatus('conflict');
+          return;
+        }
         skipNextRemoteSaveRef.current = true;
         setAppState(res.state);
         saveAppState(res.state);
@@ -91,7 +115,7 @@ export function App() {
     return () => {
       active = false;
     };
-  }, [storeId]);
+  }, [cloudCreds]);
 
   useEffect(() => {
     saveAppState(appState);
@@ -99,18 +123,50 @@ export function App() {
       skipNextRemoteSaveRef.current = false;
       return;
     }
-    if (!remoteConfiguredRef.current) return;
 
+    // Public demo isolation: never sync unauthenticated or demo-only state to MongoDB
+    if (!cloudCreds || !remoteConfiguredRef.current) {
+      return;
+    }
+    if (appState.products.some((p) => p.isDemo)) {
+      return;
+    }
+
+    hasUnsyncedLocalRef.current = true;
     setSyncStatus('syncing');
+    const credsSnapshot = cloudCreds;
+    const expectedRev = remoteRevRef.current;
+
     const timer = setTimeout(() => {
-      void saveRemoteStoreState(storeId, appState).then((res) => {
-        if (!res.configured) setSyncStatus('local');
-        else if (res.ok) setSyncStatus('synced');
-        else setSyncStatus('error');
+      void saveRemoteStoreState(credsSnapshot, appState, expectedRev).then((res) => {
+        if (!res.configured) {
+          setSyncStatus('local');
+          return;
+        }
+        if (res.unauthorized) {
+          setSyncStatus('unauthorized');
+          return;
+        }
+        if (res.conflict) {
+          if (typeof res.currentRev === 'number') {
+            remoteRevRef.current = res.currentRev;
+          }
+          setSyncStatus('conflict');
+          return;
+        }
+        if (res.ok) {
+          hasUnsyncedLocalRef.current = false;
+          if (typeof res.rev === 'number') {
+            remoteRevRef.current = res.rev;
+          }
+          setSyncStatus('synced');
+        } else {
+          setSyncStatus('error');
+        }
       });
     }, 600);
     return () => clearTimeout(timer);
-  }, [appState, storeId]);
+  }, [appState, cloudCreds]);
 
   useEffect(() => {
     if (!toast) return;
@@ -354,6 +410,52 @@ export function App() {
     announce('Cleared demo data. Your store is now empty and ready for real inventory.');
   };
 
+  const handleResolveConflictUseCloud = async () => {
+    if (!cloudCreds) return;
+    setSyncStatus('syncing');
+    const res = await fetchRemoteStoreState(cloudCreds);
+    if (!res.configured) {
+      setSyncStatus('local');
+      return;
+    }
+    if (res.found && res.state) {
+      hasUnsyncedLocalRef.current = false;
+      remoteRevRef.current = res.rev;
+      skipNextRemoteSaveRef.current = true;
+      setAppState(res.state);
+      saveAppState(res.state);
+      setSyncStatus('synced');
+      announce('Loaded latest cloud store version.');
+    } else {
+      setSyncStatus('error');
+    }
+  };
+
+  const handleResolveConflictKeepLocal = async () => {
+    if (!cloudCreds) return;
+    setSyncStatus('syncing');
+    const latest = await fetchRemoteStoreState(cloudCreds);
+    if (latest.unauthorized) {
+      setSyncStatus('unauthorized');
+      return;
+    }
+    const targetRev = latest.rev;
+    remoteRevRef.current = targetRev;
+    const saved = await saveRemoteStoreState(cloudCreds, appState, targetRev);
+    if (saved.ok) {
+      hasUnsyncedLocalRef.current = false;
+      if (typeof saved.rev === 'number') {
+        remoteRevRef.current = saved.rev;
+      }
+      setSyncStatus('synced');
+      announce('Saved your local changes to cloud store.');
+    } else if (saved.conflict) {
+      setSyncStatus('conflict');
+    } else {
+      setSyncStatus('error');
+    }
+  };
+
   return (
     <AppShell
       activeTab={activeTab}
@@ -377,6 +479,36 @@ export function App() {
           aria-live="assertive"
         >
           {toast}
+        </div>
+      )}
+
+      {syncStatus === 'conflict' && cloudCreds && (
+        <div
+          role="alert"
+          className="no-print mb-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-950 shadow-sm"
+        >
+          <div>
+            <p className="font-semibold">Cloud Sync Conflict Detected</p>
+            <p className="text-amber-800">
+              Your local changes are preserved safely, but the cloud store was updated by another session.
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => void handleResolveConflictKeepLocal()}
+              className="rounded-lg bg-amber-700 px-3 py-1.5 font-semibold text-white hover:bg-amber-800"
+            >
+              Keep Local &amp; Sync
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleResolveConflictUseCloud()}
+              className="rounded-lg border border-amber-400 bg-white px-3 py-1.5 font-semibold text-amber-900 hover:bg-amber-100"
+            >
+              Load Cloud Version
+            </button>
+          </div>
         </div>
       )}
 
@@ -472,13 +604,24 @@ export function App() {
         open={settingsOpen}
         settings={appState.settings}
         thresholds={appState.thresholds}
-        storeId={storeId}
+        cloudCredentials={cloudCreds}
         onClose={() => setSettingsOpen(false)}
-        onSave={(settings, thresholds, nextStoreId) => {
-          const savedId = saveStoreId(nextStoreId);
-          setStoreId(savedId);
+        onSave={(settings, thresholds) => {
           setAppState((prev) => ({ ...prev, settings, thresholds }));
           announce('Saved store and triage settings.');
+        }}
+        onCloudConnect={(creds) => {
+          setCloudCreds(creds);
+          announce('Connected to cloud store.');
+        }}
+        onCloudDisconnect={() => {
+          clearCloudCredentials();
+          setCloudCreds(null);
+          remoteConfiguredRef.current = false;
+          remoteRevRef.current = 0;
+          hasUnsyncedLocalRef.current = false;
+          setSyncStatus('local');
+          announce('Disconnected cloud sync. Data remains in local browser storage.');
         }}
       />
 

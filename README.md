@@ -22,7 +22,7 @@ Independent local shops still track stock manually on paper or basic spreadsheet
 ## 3. Solution
 
 VyapNexa AI separates **deterministic retail intelligence** from **generative marketing copy**:
-- **Batch-Aware Stock Triage & FEFO Engine** (`src/domain/batchEngine.ts`, `src/domain/triageEngine.ts`) tracks batches, enforces First-Expired-First-Out (FEFO) sales, separates expired from near-expiry units, blocks zero-stock/expired/pharmacy promotions, and computes velocity-based reorder points.
+- **Batch-Aware Stock Triage & FEFO Engine** (`src/domain/batchEngine.ts`, `src/domain/triageEngine.ts`) tracks batches, enforces First Expiry, First Out (FEFO) sales, separates expired from near-expiry units, blocks zero-stock/expired/pharmacy promotions, and computes velocity-based reorder points.
 - **Smart Clearance & Profit Simulator** (`src/domain/discountEngine.ts`) calculates suggested markdowns, hypothetical revenue, gross profit, recovery value, and avoided write-offs with configurable minimum profit margins and below-cost guardrails.
 - **Server-Side Gemini AI Promo Assistant** (`api/generate-promo.ts`, default `gemini-3.1-flash-lite`) generates localized copy in **English, Hindi, Hinglish, Marathi, and Gujarati** across 5 tones, backed by factual verification and a clearly labeled template fallback.
 
@@ -62,6 +62,8 @@ cp .env.example .env.local
 ### Environment Variables (`.env.local` — never commit real keys)
 - `GEMINI_API_KEY`: Server-side Google Gemini API key (never prefixed with `VITE_`). If omitted, the app seamlessly uses the verified template fallback.
 - `GEMINI_MODEL`: Optional model name (defaults to `gemini-3.1-flash-lite`).
+- `MONGODB_URI`: Server-side MongoDB connection string (`mongodb://localhost:27017` for local dev; **MongoDB Atlas `mongodb+srv://...` required for Vercel production**).
+- `MONGODB_DB`: Database name (defaults to `vyapnexa`).
 
 ### Run Locally
 ```bash
@@ -70,7 +72,7 @@ npm run dev
 
 ## 7. Inventory Intelligence & Clearance Formulas
 
-- **FEFO (First Expired, First Out)**: Active unexpired batches are sorted by `expiryDate` ascending; sales deduct from the earliest-expiring eligible batch first and never touch expired or quarantined batches.
+- **FEFO (First Expiry, First Out)**: Active unexpired batches are sorted by `expiryDate` ascending; sales deduct from the earliest-expiring eligible batch first and never touch expired or quarantined batches.
 - **Daily Sales Velocity**: `totalUnitsSold / max(7, observationDays)` when sufficient history exists (`daysTracked >= 14` or `>= 2` sales records). Missing history is explicitly marked `INSUFFICIENT_HISTORY` and never labeled dead stock.
 - **Reorder Point (ROP)**:
   - `Safety Stock = ceil(Average Daily Sales × Safety Stock Days)`
@@ -82,13 +84,22 @@ npm run dev
   - `Estimated Avoided Write-Off = Cost Price × Eligible Clearance Qty` (for near-expiry/dead stock)
   - Below-cost discounts are prevented by default and require explicit merchant confirmation.
 
-## 8. Security Safeguards
+## 8. Security Safeguards & Cloud Sync Architecture
 
-- **Server-Side Credentials**: `GEMINI_API_KEY` is read only inside `api/generate-promo.ts` (and dev middleware), never bundled into client JS.
+- **Server-Side Credentials**: `GEMINI_API_KEY` and `MONGODB_URI` are read only inside serverless functions (`api/generate-promo.ts`, `api/store.ts`) and Vite dev middleware, never bundled into client JS or prefixed with `VITE_`.
+- **Authenticated Cloud Sync (`api/store.ts`)**:
+  - `POST /api/store` generates a unique `storeId` and a 128-bit cryptographically random Bearer `accessToken` (`crypto.randomBytes(16)`).
+  - Only the **SHA-256 hash** (`tokenHash`) is stored in MongoDB; the raw token is shown **once** on creation and never stored on the server.
+  - Every `GET` and `PUT /api/store` request requires `Authorization: Bearer <token>`, verified via constant-time `crypto.timingSafeEqual`.
+  - **Bearer Credential Model**: The Store Access Token is a bearer credential (not a full multi-user account/RBAC system). Anyone possessing the token can read and write that store.
+  - Legacy unauthenticated records (e.g., `default-store` without `tokenHash`) are denied with HTTP `403` to prevent unauthorized access.
+- **Public Demo Isolation**: Visitors without cloud credentials run entirely in their browser's isolated `localStorage`. Demo data (`isDemo: true`) is never synced to a shared MongoDB record.
+- **MongoDB-Backed Rate Limiting**: Atomic sliding-window counters in MongoDB (`rate_limits` collection) enforce per-IP limits on `POST /api/store` (5/hr), `GET /api/store` (60/min), `PUT /api/store` (30/min), and `POST /api/generate-promo` (20/min), returning HTTP `429` with `Retry-After`.
+- **Optimistic Concurrency & Conflict Handling**: Every store document carries a monotonic `rev` counter. `PUT /api/store` requires `expectedRev`; stale writes return HTTP `409 Conflict`. The UI preserves unsynchronized local edits and surfaces a conflict resolution banner (*Keep Local & Sync* vs *Load Cloud Version*).
 - **Zero-Stock, Expired & Pharmacy Protection**: Enforced across domain logic, UI eligibility, and server-side Zod validation (`promoSchema.ts`). Prescription medicines are permanently blocked; Pharmacy & OTC is disabled by default.
 - **Prompt-Injection & Fact Verification**: Inventory text is stripped of control characters and isolated as untrusted JSON data; AI outputs are validated against `generatedPromoContentSchema` and checked by `verifyGeneratedFacts()` to reject medical claims or invented discounts.
 - **CSV Formula Injection Prevention**: Exported cells starting with `=`, `+`, `-`, `@`, `\t`, or `\r` are prefixed with `'` (`sanitizeCsvCell`).
-- **HTTP Security Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, strict `Content-Security-Policy`, `Referrer-Policy`, and `Permissions-Policy` in `vercel.json`.
+- **HTTP Security Headers**: `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store`, strict `Content-Security-Policy`, `Referrer-Policy`, and `Permissions-Policy`.
 
 ## 9. Accessibility Implementation (WCAG 2.2 AA)
 
@@ -106,11 +117,12 @@ npm run test:coverage
 npm run build
 ```
 
-## 11. Known Limitations & Future Improvements
+## 11. Known Limitations & Production Requirements
 
-- **LocalStorage Persistence**: Data is stored locally in the user's browser and is not a multi-device cloud database. Merchants can use JSON Backup/Restore or CSV Export/Import to transfer data.
+- **Bearer Token Model**: Cloud Sync uses per-store bearer tokens rather than full user accounts/OAuth. Keep your Store Access Token private.
+- **MongoDB Atlas for Production**: Local `mongodb://localhost:27017` works only for local development. Before deploying to Vercel, provision a **MongoDB Atlas** cluster, allow Vercel network access, and set `MONGODB_URI`, `MONGODB_DB`, and `GEMINI_API_KEY` in Vercel Environment Variables.
 - **Client-Supplied Facts**: Without a central POS backend, inventory quantities and prices originate from merchant input.
-- **Future Improvements**: Optional cloud sync (PostgreSQL/Supabase), barcode/camera scanning for fast batch intake, and automated POS receipt parsing.
+- **Future Improvements**: User accounts/RBAC, barcode/camera scanning for fast batch intake, and automated POS receipt parsing.
 
 ## 12. Competition Evaluation Criteria Mapping
 

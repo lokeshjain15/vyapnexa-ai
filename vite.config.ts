@@ -4,7 +4,11 @@ import tailwindcss from '@tailwindcss/vite';
 import { readFileSync, existsSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { handlePromoGeneration } from './api/generate-promo';
-import { handleStoreRequest } from './api/store';
+import {
+  extractBearerToken,
+  handleStoreCreate,
+  handleStoreRequest,
+} from './api/store';
 
 function loadDevEnvKey(name: string): string | undefined {
   if (process.env[name]) return process.env[name];
@@ -73,25 +77,57 @@ function localPromoApiPlugin(): Plugin {
       server.middlewares.use('/api/store', (req, res, next) => {
         const urlObj = new URL(req.url || '/', 'http://localhost');
         const storeId = urlObj.searchParams.get('storeId') ?? undefined;
+        const authHeader = Array.isArray(req.headers.authorization)
+          ? req.headers.authorization[0]
+          : req.headers.authorization;
+        const authToken = extractBearerToken(authHeader);
+        const clientIp = req.socket?.remoteAddress ?? '127.0.0.1';
+        const mongoUri = loadDevEnvKey('MONGODB_URI');
+        const dbName = loadDevEnvKey('MONGODB_DB') || 'vyapnexa';
+
+        const sendResult = (result: {
+          status: number;
+          headers?: Record<string, string>;
+          body: Record<string, unknown>;
+        }) => {
+          res.statusCode = result.status;
+          res.setHeader('Content-Type', 'application/json');
+          res.setHeader('Cache-Control', 'no-store, max-age=0');
+          res.setHeader('X-Content-Type-Options', 'nosniff');
+          if (result.headers) {
+            for (const [k, v] of Object.entries(result.headers)) {
+              res.setHeader(k, v);
+            }
+          }
+          res.end(JSON.stringify(result.body));
+        };
+
+        if (req.method === 'POST') {
+          void handleStoreCreate({
+            mongoUri,
+            dbName,
+            clientIp,
+          }).then(sendResult);
+          return;
+        }
 
         if (req.method === 'GET') {
           void handleStoreRequest({
             method: 'GET',
             storeId,
-            mongoUri: loadDevEnvKey('MONGODB_URI'),
-            dbName: loadDevEnvKey('MONGODB_DB') || 'vyapnexa',
-          }).then((result) => {
-            res.statusCode = result.status;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify(result.body));
-          });
+            authToken,
+            clientIp,
+            mongoUri,
+            dbName,
+          }).then(sendResult);
           return;
         }
 
         if (req.method !== 'PUT') {
-          res.statusCode = 405;
-          res.setHeader('Content-Type', 'application/json');
-          res.end(JSON.stringify({ error: 'Method not allowed. Use GET or PUT.' }));
+          sendResult({
+            status: 405,
+            body: { error: 'Method not allowed. Use GET, PUT, or POST.' },
+          });
           return;
         }
 
@@ -106,9 +142,7 @@ function localPromoApiPlugin(): Plugin {
         });
         req.on('end', async () => {
           if (total > 2 * 1024 * 1024) {
-            res.statusCode = 413;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: 'Request payload too large.' }));
+            sendResult({ status: 413, body: { error: 'Request payload too large.' } });
             return;
           }
           try {
@@ -117,16 +151,14 @@ function localPromoApiPlugin(): Plugin {
             const result = await handleStoreRequest({
               method: 'PUT',
               body: parsed,
-              mongoUri: loadDevEnvKey('MONGODB_URI'),
-              dbName: loadDevEnvKey('MONGODB_DB') || 'vyapnexa',
+              authToken,
+              clientIp,
+              mongoUri,
+              dbName,
             });
-            res.statusCode = result.status;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify(result.body));
+            sendResult(result);
           } catch {
-            res.statusCode = 400;
-            res.setHeader('Content-Type', 'application/json');
-            res.end(JSON.stringify({ error: 'Invalid JSON request body.' }));
+            sendResult({ status: 400, body: { error: 'Invalid JSON request body.' } });
           }
         });
         req.on('error', () => next());
